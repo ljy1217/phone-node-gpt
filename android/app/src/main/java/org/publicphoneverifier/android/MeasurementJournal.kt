@@ -77,7 +77,7 @@ internal class MeasurementJournal(context: Context) {
             start.temperatureTenthsC, ending.temperatureTenthsC, bytes, status.take(80), reason.take(240),
             start.elapsedRealtimeMillis, ending.elapsedRealtimeMillis, start.chargeCounterMicroAh,
             ending.chargeCounterMicroAh, start.currentNowMicroAmps, ending.currentNowMicroAmps,
-            start.voltageMilliVolts, ending.voltageMilliVolts)
+            start.voltageMilliVolts, ending.voltageMilliVolts, start.runId)
         val rows = (read().filterNot { it.runId == start.runId } + row).takeLast(MAX_ROWS)
         write(rows)
     }
