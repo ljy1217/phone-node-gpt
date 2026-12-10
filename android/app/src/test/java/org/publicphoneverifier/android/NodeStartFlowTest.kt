@@ -418,7 +418,7 @@ class NodeStartFlowTest {
                     prefs, generation, execution, profileId(), "VERIFIED", "proof accepted", "VERIFIED", "ACCEPTED",
                     12, verifiedCheckpoint
                 ))
-                first.get().onResume()
+                first.pause().resume()
                 awaitStatus(first, "검증 완료", "판정 결과   VERIFIED")
                 first.pause().stop().destroy()
 
@@ -483,7 +483,7 @@ class NodeStartFlowTest {
                 }, SourcePolicy(minSuccessfulSources = 1))
                 override fun requests(anchor: TrustAnchor, current: ChainCheckpoint, sources: List<SourceDescriptor>) = emptyList<EvidenceRequest>()
                 override fun assess(anchor: TrustAnchor, current: ChainCheckpoint, responses: List<EvidenceResponse>, control: RunControl) =
-                    PluginAssessment(core.ResultStatus.UNAVAILABLE)
+                    PluginAssessment(core.ResultStatus.ERROR)
             }
             MobileRuntimeBindings.install(MobileProviderRegistry(listOf(slowPlugin), transport()))
             var activity: org.robolectric.android.controller.ActivityController<StatusActivity>? = null
