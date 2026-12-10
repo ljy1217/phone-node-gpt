@@ -139,7 +139,7 @@ internal data class SignedRecordPayload(
             DataOutputStream(DigestOutputStreamCompat(digest)).use { out ->
                 out.writeField(challenge)
                 out.writeInt(chain.size)
-                chain.forEach(out::writeField)
+                chain.forEach { certificate -> out.writeField(certificate) }
             }
             return digest.digest().toHex()
         }
