@@ -10,6 +10,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.RobolectricTestRunner
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(RobolectricTestRunner::class)
 class VerificationRunStateTest {
@@ -112,6 +116,45 @@ class VerificationRunStateTest {
         })
         assertFalse(oldRequestScheduled)
         assertTrue(restartedRequestScheduled)
+    }
+
+    @Test fun generationRestartIsSerializedAfterAnAlreadyEnteringEnqueue() {
+        val oldGeneration = VerificationRunState.newGeneration()
+        val restartedGeneration = VerificationRunState.newGeneration()
+        VerificationRunState.prepare(prefs, oldGeneration)
+        val oldEnqueueEntered = CountDownLatch(1)
+        val newGenerationAttempted = CountDownLatch(1)
+        val scheduleOrder = Collections.synchronizedList(mutableListOf<String>())
+        val oldAccepted = AtomicBoolean(false)
+        val restartedAccepted = AtomicBoolean(false)
+
+        val oldPreflight = Thread {
+            oldAccepted.set(VerificationRunState.enqueueIfCurrentAndNotCancelled(prefs, oldGeneration) {
+                oldEnqueueEntered.countDown()
+                assertTrue(newGenerationAttempted.await(5, TimeUnit.SECONDS))
+                scheduleOrder.add("old")
+                true
+            })
+        }
+        val restart = Thread {
+            newGenerationAttempted.countDown()
+            VerificationRunState.prepare(prefs, restartedGeneration)
+            restartedAccepted.set(VerificationRunState.enqueueIfCurrentAndNotCancelled(prefs, restartedGeneration) {
+                scheduleOrder.add("restarted")
+                true
+            })
+        }
+
+        oldPreflight.start()
+        assertTrue(oldEnqueueEntered.await(5, TimeUnit.SECONDS))
+        restart.start()
+        oldPreflight.join(5_000)
+        restart.join(5_000)
+
+        assertFalse("enqueue threads should finish", oldPreflight.isAlive || restart.isAlive)
+        assertTrue(oldAccepted.get())
+        assertTrue(restartedAccepted.get())
+        assertEquals(listOf("old", "restarted"), scheduleOrder.toList())
     }
 
     @Test fun oneExecutionCanPublishOnlyOneFinalResult() {
