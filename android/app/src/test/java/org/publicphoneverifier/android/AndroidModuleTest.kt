@@ -285,7 +285,7 @@ class AndroidModuleTest {
     }
 
     @Test fun androidVerifierMatchesJvmVerifierOnCapturedTransactions() {
-        val base = sequenceOf("../..", ".")
+        val base = sequenceOf("../..", "..", ".")
             .map(::File).firstOrNull { it.resolve("test-vectors/real").isDirectory }
             ?: error("MOBILE1_TEST_VECTORS_NOT_FOUND")
         val fixtures = base.resolve("test-vectors/real").listFiles { f -> f.extension == "json" && f.name.startsWith("vote-") }!!.sortedBy { it.name }
