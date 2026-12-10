@@ -6,6 +6,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import java.security.MessageDigest
 
 /** Bounded Android HTTP transport for configured public beacon API sources. */
 internal class HttpUrlConnectionEvidenceTransport(
@@ -14,9 +15,38 @@ internal class HttpUrlConnectionEvidenceTransport(
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
     private val waitBeforeRetry: (Long) -> Unit = { Thread.sleep(it) }
 ) : EvidenceTransport {
+    private val sharedRequests = SharedRequestManager<EvidenceResponse>(maxConcurrentRequests = 32, maxInFlightBytes = 8L * 1024 * 1024)
+
     init { require(connectTimeoutMillis > 0 && readTimeoutMillis > 0) }
 
     override fun exchange(source: SourceDescriptor, request: EvidenceRequest, control: RunControl): EvidenceResponse {
+        val operation = URI(request.operation.trim()).normalize().toASCIIString()
+        val routeIdentity = "${URI(source.route.trimEnd('/') + "/").normalize()}/$operation|limit=${request.maxResponseBytes}|payload=${payloadDigest(request.payload)}"
+        val key = RequestKey(request.chain.chainId, request.chain.networkId, source.identity.sourceId,
+            request.method, operation.substringAfterLast('/').ifBlank { operation }, sha256(routeIdentity))
+        val lease = sharedRequests.acquire(key, cancelUnderlying = { }, participantControl = control)
+        try {
+            val result = lease.execute(control::checkActive, control::remainingMillis) {
+                exchangeNetwork(source, request, SharedNetworkRunControl(sharedRequests, lease, key, control), lease::reserveBytes)
+            }
+            if (!lease.isProducer && !lease.isAccountedBySharedNetwork) {
+                // Each verification run retains its own bounded usage ledger even though the socket was shared.
+                control.reserveAttempt(0)
+                control.recordReceived(result.payloadBytesReceived)
+            }
+            return result
+        } finally {
+            lease.close()
+            sharedRequests.clear()
+        }
+    }
+
+    private fun exchangeNetwork(
+        source: SourceDescriptor,
+        request: EvidenceRequest,
+        control: RunControl,
+        reserveSharedBytes: (Long) -> Unit
+    ): EvidenceResponse {
         require(request.method == "GET" && request.payload == null && source.routeKind == "beacon-api") {
             "HTTP_EVIDENCE_REQUEST_UNSUPPORTED"
         }
@@ -61,7 +91,7 @@ internal class HttpUrlConnectionEvidenceTransport(
                 val declared = connection.getHeaderFieldLong("Content-Length", -1L)
                 if (declared > remainingResponseBytes) throw RunLimitException("RUN_RESPONSE_LIMIT_EXCEEDED")
                 val stream = responseStream(connection, status)
-                val body = if (stream == null) byteArrayOf() else readBounded(stream, remainingResponseBytes, control, connection)
+                val body = if (stream == null) byteArrayOf() else readBounded(stream, remainingResponseBytes, control, connection, reserveSharedBytes)
                 control.checkActive()
                 bytesAcrossAttempts += body.size.toLong()
                 response = EvidenceResponse(request.chain, source.identity.sourceId, status, body,
@@ -90,6 +120,45 @@ internal class HttpUrlConnectionEvidenceTransport(
         }
     }
 
+    /** A cancelled waiter detaches itself; the socket continues while any participant remains active. */
+    private class SharedNetworkRunControl(
+        private val manager: SharedRequestManager<EvidenceResponse>,
+        private val lease: SharedRequestManager<EvidenceResponse>.Lease,
+        private val requestKey: RequestKey,
+        private val fallback: RunControl
+    ) : RunControl, ConnectionCancellation {
+        private fun active(): List<RunControl> = manager.activeControls(lease).filter { runCatching { it.checkActive() }.isSuccess }
+        override fun checkActive() { if (active().isEmpty()) throw RunLimitException("RUN_CANCELLED") }
+        override fun reserveRequest() = Unit
+        override fun reserveAttempt(sentBytes: Long) = account { it.reserveAttempt(sentBytes) }
+        override fun recordReceived(bytes: Long) = account { it.recordReceived(bytes) }
+        override fun remainingMillis(): Long = active().mapNotNull { runCatching { it.remainingMillis() }.getOrNull() }
+            .minOrNull() ?: throw RunLimitException("RUN_CANCELLED")
+        override fun cancel(reason: String) = manager.cancel(requestKey)
+        override fun usage(): RunUsage = active().firstOrNull()?.usage() ?: fallback.usage()
+
+        override fun register(connection: HttpURLConnection): AutoCloseable {
+            val registrations = manager.activeControls(lease).mapNotNull { participant ->
+                (participant as? ConnectionCancellation)?.registerShared(connection) {
+                    active().none { it !== participant }
+                }
+            }
+            return AutoCloseable { registrations.forEach { runCatching { it.close() } } }
+        }
+
+        private fun account(action: (RunControl) -> Unit) {
+            val controls = manager.networkAccountingControls(lease)
+                .filter { runCatching { it.checkActive() }.isSuccess }
+            if (controls.isEmpty()) throw RunLimitException("RUN_CANCELLED")
+            var succeeded = false
+            var firstFailure: Throwable? = null
+            controls.forEach { control ->
+                try { action(control); succeeded = true } catch (t: Throwable) { if (firstFailure == null) firstFailure = t }
+            }
+            if (!succeeded) throw (firstFailure ?: RunLimitException("RUN_CANCELLED"))
+        }
+    }
+
     private fun responseStream(connection: HttpURLConnection, status: Int): InputStream? = when {
         status in 300..399 -> null // Redirects are deliberately returned, never followed.
         status in 200..299 -> try { connection.inputStream } catch (_: java.io.IOException) { connection.errorStream }
@@ -111,7 +180,7 @@ internal class HttpUrlConnectionEvidenceTransport(
     }
 
     private fun readBounded(stream: InputStream, maxBytes: Long, control: RunControl,
-                            connection: HttpURLConnection): ByteArray {
+                            connection: HttpURLConnection, reserveSharedBytes: (Long) -> Unit): ByteArray {
         stream.use { input ->
             val out = ByteArrayOutputStream(minOf(maxBytes, 8192L).toInt())
             val buffer = ByteArray(8192)
@@ -130,6 +199,7 @@ internal class HttpUrlConnectionEvidenceTransport(
                 if (count < 0) break
                 if (count == 0) continue
                 if (count.toLong() > maxBytes - countTotal) throw RunLimitException("RUN_RESPONSE_LIMIT_EXCEEDED")
+                reserveSharedBytes(count.toLong())
                 control.recordReceived(count.toLong())
                 out.write(buffer, 0, count)
                 countTotal += count
@@ -143,5 +213,12 @@ internal class HttpUrlConnectionEvidenceTransport(
         const val MAX_ATTEMPTS = MAX_RETRIES + 1
         val RETRY_DELAYS_MILLIS = longArrayOf(1_000, 2_000, 4_000)
         val RETRYABLE_STATUSES = setOf(429, 503)
+
+        private fun payloadDigest(payload: ByteArray?): String = payload?.let {
+            MessageDigest.getInstance("SHA-256").digest(it).joinToString("") { b -> "%02x".format(b) }
+        } ?: "none"
+
+        private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { b -> "%02x".format(b) }
     }
 }

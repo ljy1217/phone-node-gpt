@@ -9,6 +9,8 @@ import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.HttpsURLConnection
 
 class BitcoinLiveConfig(
@@ -47,7 +49,11 @@ class BitcoinLiveConfig(
     }
 }
 
-data class RpcResponse(val status: Int, val body: ByteArray)
+class RpcResponse(val status: Int, body: ByteArray) {
+    private val immutableBody = body.copyOf()
+    val body: ByteArray get() = immutableBody.copyOf()
+    val bodySize: Int get() = immutableBody.size
+}
 
 fun interface HttpGetTransport {
     fun get(url: String, timeoutSeconds: Long, maxBytes: Long): RpcResponse
@@ -55,11 +61,42 @@ fun interface HttpGetTransport {
 
 /** HTTPS GET implementation with redirect following disabled and a strict response cap. */
 object UrlGetTransport : HttpGetTransport {
+    private val sharedRequests = SharedRequestManager<RpcResponse>(maxConcurrentRequests = 32, maxInFlightBytes = 8L * 1024 * 1024)
+
     override fun get(url: String, timeoutSeconds: Long, maxBytes: Long): RpcResponse {
         require(maxBytes >= 0 && maxBytes < Int.MAX_VALUE) { "RESPONSE_LIMIT_INVALID" }
         val uri = URI(url)
         require(uri.scheme.equals("https", true) && uri.host != null && uri.userInfo == null) { "HTTPS_URL_REQUIRED" }
+        val normalizedUrl = uri.normalize().toASCIIString()
+        val key = RequestKey("bitcoin", "mainnet", "${uri.host.lowercase(Locale.ROOT)}:${uri.port}", "GET",
+            uri.path.substringAfterLast('/').ifBlank { uri.path }, "$normalizedUrl|max=$maxBytes")
+        val connectionRef = AtomicReference<HttpURLConnection?>()
+        val cancelled = AtomicBoolean(false)
+        val lease = sharedRequests.acquire(key) { cancelled.set(true); connectionRef.getAndSet(null)?.disconnect() }
+        try {
+            return lease.execute(
+                checkActive = { checkNotCancelled() },
+                remainingMillis = { timeoutSeconds * 1_000L }
+            ) {
+                getUnshared(normalizedUrl, timeoutSeconds, maxBytes, lease::reserveBytes, connectionRef, cancelled)
+            }
+        } finally {
+            lease.close()
+            sharedRequests.clear()
+        }
+    }
+
+    private fun getUnshared(
+        url: String,
+        timeoutSeconds: Long,
+        maxBytes: Long,
+        reserveSharedBytes: (Long) -> Unit,
+        connectionRef: AtomicReference<HttpURLConnection?>,
+        cancelled: AtomicBoolean
+    ): RpcResponse {
         val connection = URL(url).openConnection() as? HttpsURLConnection ?: error("HTTPS_CONNECTION_REQUIRED")
+        connectionRef.set(connection)
+        if (cancelled.get()) { connection.disconnect(); throw java.io.InterruptedIOException("RUN_CANCELLED") }
         connection.instanceFollowRedirects = false
         connection.useCaches = false
         connection.useCaches = false
@@ -75,14 +112,15 @@ object UrlGetTransport : HttpGetTransport {
             val declaredLength = connection.getHeaderFieldLong("Content-Length", -1L)
             if (declaredLength > maxBytes) throw IllegalStateException("HTTP_RESPONSE_TOO_LARGE:$declaredLength")
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = if (stream == null) ByteArray(0) else stream.use { readBounded(it, maxBytes) }
+            val body = if (stream == null) ByteArray(0) else stream.use { readBounded(it, maxBytes, reserveSharedBytes) }
             RpcResponse(status, body)
         } finally {
+            connectionRef.compareAndSet(connection, null)
             connection.disconnect()
         }
     }
 
-    internal fun readBounded(stream: InputStream, maxBytes: Long): ByteArray {
+    internal fun readBounded(stream: InputStream, maxBytes: Long, reserveSharedBytes: (Long) -> Unit = {}): ByteArray {
         val out = ByteArrayOutputStream(minOf(maxBytes, 8192).toInt())
         val buffer = ByteArray(8192)
         var remaining = maxBytes + 1
@@ -91,6 +129,8 @@ object UrlGetTransport : HttpGetTransport {
             val read = stream.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
             checkNotCancelled()
             if (read < 0) break
+            if (read.toLong() > maxBytes - out.size()) throw IllegalStateException("HTTP_RESPONSE_TOO_LARGE")
+            reserveSharedBytes(read.toLong())
             out.write(buffer, 0, read)
             remaining -= read
         }
@@ -212,9 +252,10 @@ class BitcoinLiveAdapter(
             val available = config.dataLimitBytes - usedBytes
             require(available > 0) { "DATA_LIMIT_EXCEEDED" }
             val response = http.get(url, config.timeoutSeconds, available)
-            usedBytes = Math.addExact(usedBytes, response.body.size.toLong())
+            val body = response.body
+            usedBytes = Math.addExact(usedBytes, body.size.toLong())
             require(usedBytes <= config.dataLimitBytes) { "DATA_LIMIT_EXCEEDED" }
-            if (response.status == 200) return response.body.toString(Charsets.UTF_8)
+            if (response.status == 200) return body.toString(Charsets.UTF_8)
             if (response.status == 429 || response.status == 503) {
                 if (attempt < RETRY_DELAYS_MILLIS.size) {
                     pauseBeforeRetry(RETRY_DELAYS_MILLIS[attempt])

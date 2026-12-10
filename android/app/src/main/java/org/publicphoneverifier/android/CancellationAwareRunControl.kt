@@ -10,18 +10,25 @@ import java.util.concurrent.atomic.AtomicLong
 /** Propagates WorkManager cancellation to an in-flight blocking HTTP connection. */
 internal interface ConnectionCancellation {
     fun register(connection: HttpURLConnection): AutoCloseable
+    fun registerShared(connection: HttpURLConnection, disconnectWhenCancelled: () -> Boolean): AutoCloseable = register(connection)
 }
 
 internal class CancellationAwareRunControl(private val delegate: RunControl) : RunControl, ConnectionCancellation {
     private val cancelled = AtomicBoolean(false)
     private val ids = AtomicLong()
-    private val active = ConcurrentHashMap<Long, HttpURLConnection>()
+    private data class Registration(val connection: HttpURLConnection, val disconnectWhenCancelled: () -> Boolean)
+    private val active = ConcurrentHashMap<Long, Registration>()
 
-    override fun register(connection: HttpURLConnection): AutoCloseable {
+    override fun register(connection: HttpURLConnection): AutoCloseable = registerShared(connection) { true }
+
+    override fun registerShared(connection: HttpURLConnection, disconnectWhenCancelled: () -> Boolean): AutoCloseable {
         val id = ids.incrementAndGet()
-        if (cancelled.get()) { connection.disconnect(); return AutoCloseable {} }
-        active[id] = connection
-        if (cancelled.get() && active.remove(id) != null) connection.disconnect()
+        if (cancelled.get()) {
+            if (runCatching(disconnectWhenCancelled).getOrDefault(true)) connection.disconnect()
+            return AutoCloseable {}
+        }
+        active[id] = Registration(connection, disconnectWhenCancelled)
+        if (cancelled.get() && active.remove(id) != null && runCatching(disconnectWhenCancelled).getOrDefault(true)) connection.disconnect()
         return AutoCloseable { active.remove(id) }
     }
 
@@ -33,6 +40,7 @@ internal class CancellationAwareRunControl(private val delegate: RunControl) : R
     override fun usage(): RunUsage = delegate.usage()
     override fun cancel(reason: String) {
         delegate.cancel(reason)
-        if (cancelled.compareAndSet(false, true)) active.values.forEach { runCatching { it.disconnect() } }
+        if (cancelled.compareAndSet(false, true)) active.values.filter { runCatching(it.disconnectWhenCancelled).getOrDefault(true) }
+            .forEach { runCatching { it.connection.disconnect() } }
     }
 }

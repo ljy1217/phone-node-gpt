@@ -7,6 +7,10 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class HttpUrlConnectionEvidenceTransportTest {
     private val chain = ChainRef("ethereum", "mainnet")
@@ -33,6 +37,62 @@ class HttpUrlConnectionEvidenceTransportTest {
         assertEquals(listOf(1_000L, 2_000L), delays)
         assertEquals(3, run.usage().attempts)
         assertEquals(10L, run.usage().receivedBytes)
+    }
+
+    @Test fun concurrentIdenticalAndroidRequestsShareOneHttpResponse() {
+        val created = AtomicInteger()
+        val transport = HttpUrlConnectionEvidenceTransport(
+            connectionFactory = { url -> created.incrementAndGet(); FakeConnection(url, FakeResponse(200, "ok", delayMillis = 150)) }
+        )
+        val gate = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        val runs = List(2) { control() }
+        try {
+            val tasks = runs.map { run -> pool.submit<EvidenceResponse> {
+                gate.await()
+                transport.exchange(source, request(), run)
+            } }
+            gate.countDown()
+            val responses = tasks.map { it.get(5, TimeUnit.SECONDS) }
+            assertEquals(1, created.get())
+            assertSame(responses[0], responses[1])
+            runs.forEach {
+                assertEquals(1, it.usage().attempts)
+                assertEquals(2L, it.usage().receivedBytes)
+            }
+        } finally { pool.shutdownNow() }
+    }
+
+    @Test fun cancellingOneAndroidWaiterDoesNotDisconnectRemainingRequest() {
+        val created = AtomicInteger()
+        val connectionStarted = CountDownLatch(1)
+        val transport = HttpUrlConnectionEvidenceTransport(
+            connectionFactory = { url ->
+                created.incrementAndGet()
+                connectionStarted.countDown()
+                Thread.sleep(100)
+                FakeConnection(url, FakeResponse(200, "ok", delayMillis = 100))
+            }
+        )
+        val gate = CountDownLatch(1)
+        val bothEntered = CountDownLatch(2)
+        val pool = Executors.newFixedThreadPool(2)
+        val runs = List(2) { CancellationAwareRunControl(control()) }
+        try {
+            val tasks = runs.map { run -> pool.submit<EvidenceResponse> {
+                bothEntered.countDown()
+                gate.await()
+                transport.exchange(source, request(), run)
+            } }
+            assertTrue(bothEntered.await(2, TimeUnit.SECONDS))
+            gate.countDown()
+            assertTrue(connectionStarted.await(2, TimeUnit.SECONDS))
+            Thread.sleep(25)
+            runs[0].cancel("TEST_CANCELLED")
+            try { tasks[0].get(5, TimeUnit.SECONDS) } catch (_: java.util.concurrent.ExecutionException) { }
+            assertEquals(200, tasks[1].get(5, TimeUnit.SECONDS).statusCode)
+            assertEquals(1, created.get())
+        } finally { pool.shutdownNow() }
     }
 
     @Test fun stopsAfterInitialAttemptAndThreeRetries() {
@@ -225,7 +285,7 @@ class HttpUrlConnectionEvidenceTransportTest {
         assertTrue(delays.single() in 1..500)
     }
 
-    private data class FakeResponse(val status: Int, val body: String, val headers: Map<String, String> = emptyMap())
+    private data class FakeResponse(val status: Int, val body: String, val headers: Map<String, String> = emptyMap(), val delayMillis: Long = 0)
 
     private class FakeConnection(url: URL, private val response: FakeResponse) : HttpURLConnection(url) {
         var disconnected = false
@@ -233,7 +293,7 @@ class HttpUrlConnectionEvidenceTransportTest {
         override fun connect() = Unit
         override fun disconnect() { disconnected = true }
         override fun usingProxy() = false
-        override fun getResponseCode(): Int = response.status
+        override fun getResponseCode(): Int { if (response.delayMillis > 0) Thread.sleep(response.delayMillis); return response.status }
         override fun getInputStream(): InputStream = if (response.status in 200..299) ByteArrayInputStream(bytes) else throw java.io.IOException("not success")
         override fun getErrorStream(): InputStream? = if (response.status in 200..299 || response.status in 300..399) null else ByteArrayInputStream(bytes)
         override fun getHeaderField(name: String): String? = when {
