@@ -50,6 +50,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         measurementStart = runCatching { MeasurementJournal(applicationContext).start(applicationContext) }.getOrNull()
         try {
         val prefs = applicationContext.getSharedPreferences("node_status_v1", Context.MODE_PRIVATE)
+        invalidatePreviousVerificationResult(prefs)
         inputData.getString(INPUT_PROFILE_ID)?.let { profileId ->
             return@withContext try {
                 runMobileRuntime(profileId, prefs)
@@ -179,7 +180,6 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         profileRunLease = ProfileRunGate.tryAcquire()
         if (profileRunLease == null)
             return finishMobileRuntime(prefs, "UNAVAILABLE", "DUPLICATE_RUN_REJECTED", null, null)
-        invalidatePreviousVerificationResult(prefs)
         val profile = runCatching { profiles.get(profileId) }.getOrNull()
         if (profile == null || !profile.trustConfirmed)
             return finishMobileRuntime(prefs, "UNAVAILABLE", "TRUST_PROFILE_MISSING_OR_UNCONFIRMED", null, null)
@@ -362,6 +362,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         val cp = if (chain == ChainChoice.BITCOIN) runCatching { CheckpointStore(applicationContext).getOrCreateDefault() }.getOrNull() else null
         val editor = prefs.edit().putLong("lastAt", System.currentTimeMillis()).putString("chain", chain.label)
             .putString("legacyStatus", status).putString("legacyReason", reason).putString("keyKind", key)
+            .remove("lastConfirmedHeight").remove("lastConfirmedHash").remove("lastBytesReceived")
         if (count != null) editor.putString("countDay", LocalDate.now().toString()).putInt("count", count)
         if (cp != null) editor.putLong("checkpointHeight", cp.height).putString("checkpointHash", cp.hash)
         if (confirmed != null) editor.putLong("lastConfirmedHeight", confirmed.height).putString("lastConfirmedHash", confirmed.hash)
