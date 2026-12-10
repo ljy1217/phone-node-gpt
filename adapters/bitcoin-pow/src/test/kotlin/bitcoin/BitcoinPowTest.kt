@@ -221,7 +221,8 @@ class BitcoinPowTest {
     private fun mainnetHeaders(): List<ByteArray> {
         val candidates = sequenceOf(
             File("test-vectors/bitcoin/mainnet-headers-836640-838662.hex"),
-            File("../test-vectors/bitcoin/mainnet-headers-836640-838662.hex")
+            File("../test-vectors/bitcoin/mainnet-headers-836640-838662.hex"),
+            File("../../test-vectors/bitcoin/mainnet-headers-836640-838662.hex")
         )
         val file = candidates.firstOrNull(File::isFile) ?: error("BITCOIN_MAINNET_VECTOR_NOT_FOUND")
         return file.readLines().filter { it.isNotBlank() }.map { BitcoinHeader.hexToBytes(it.trim()) }
