@@ -49,21 +49,33 @@ BLS12-381은 기존 이더리움 sync-committee 모듈과 같은 `org.bouncycast
 
 라이브러리 사용 가능성은 JVM 기준으로만 코드에 반영했다. Android minSdk 26 기기에서 Gradle Android 빌드, 패키징, 실행은 이 환경에서 확인하지 못했다. 따라서 Android 호환성은 **미확인**이다. 암호 라이브러리를 실제 앱에서 쓸 때는 minSdk 26 빌드와 저사양 기기 시험이 필요하다.
 
-## 2라운드·기타 증명서
+## 느린 확정 및 기타 증명서
 
-`finalization`, `slow-finalization`, `slow-finalisation` 종류에 `finalize` 집계가 있으면 tag 2의 11바이트 메시지(`tag=2 || slot (u64 LE) || shred_version (u16 LE)`)를 구성해 BLS 집계 서명을 확인하고 `서명 지분 × 5 >= 전체 지분 × 3`으로 60% 기준을 적용한다. 이 경로는 실제 2라운드 공개 인증서 벡터가 제공되지 않아 end-to-end 정답 시험을 하지 못했다.
+느린 확정은 finalize 집계만으로 승인하지 않는다. Alpenglow 규칙상 느린 경로는 같은 블록에 대한 notarization 증명과 슬롯에 대한 finalization 증명이 모두 필요하고, 각 증명은 60% 이상의 지분을 가져야 한다. notarization 메시지는 block ID를 포함하지만 finalization 메시지는 슬롯을 결속한다. 현재 저장된 공개 실증 벡터에는 검증 가능한 느린 경로 쌍이 없으므로 이 구현은 모든 느린 확정 종류를 `UNVERIFIED`로 거부한다. 공개 자료에 있는 finalize 단독 경로를 성공으로 처리하던 이전 동작을 제거했다. 쌍 형식·메시지 인코딩·bitmap 결합을 실증 데이터로 확인한 뒤에만 지원할 수 있다.
 
 `notarize-fallback`처럼 base-3 bitmap으로 한 aggregate signature 안에서 서로 다른 primary/fallback 메시지를 섞는 종류는 이번 구현에서 **UNVERIFIED**다. Bouncy Castle 1.85에는 PoP suite의 `aggregateVerify(pks, messages, aggregate)` API가 있으나, rank별 메시지 선택과 base-3 bitmap 해석을 실데이터로 교차 검증할 인증서 벡터가 없어 이번에 서둘러 연결하지 않았다. notar-reward, skip, 알 수 없는 종류도 미검증이다.
 
 ## 신뢰 경계
 
-기록에는 `trust=multi-source-comparison-only` 라벨을 남긴다. 이 라벨은 core `AttestationRecord`에 별도 신뢰 수준 필드가 없어 `evidenceDigest`에 넣었다. 두 출처(rank map)의 값이 일치했다는 뜻이지, 두 응답이 같은 원천 데이터·운영자·클라우드 경로에서 독립됐다는 보증은 아니다. rank map 응답 자체에 온체인 상태 증명이나 상태 루트 검증을 적용하지 않는다. 따라서 “서버를 완전히 배제한 rank-map 진위 검증”은 아직 아니다.
+rank map은 출처 두 곳의 응답 일치만으로 신뢰하지 않는다. 호출자는 `RankMapTrustAnchor(epoch, chainIdentifier, commitmentHash)`를 앱의 신뢰 설정으로 고정해야 한다. commitment는 `rankMapCommitmentHash`가 `solana-rankmap-v1` 정규 문자열(정렬된 rank·vote·node·stake·BLS 키, epoch, totalStake)에 SHA-256을 적용해 계산한다. 누락된 anchor, 다른 epoch/체인, 또는 hash 불일치는 신뢰 갱신을 실패시킨다. 시험은 실제 fixture에서 anchor를 계산해 정상 경로를 확인하고, anchor가 없거나 두 응답이 함께 바뀐 경우를 거부한다.
+
+이 commitment는 자체적으로 온체인 증명이 아니다. 사용자는 안전한 별도 경로로 검증한 hash를 고정해야 한다. 동등한 rank map 두 응답은 출처 비교일 뿐이며, 같은 운영자·업스트림·클라우드에서 유래했을 가능성도 배제하지 못한다. evidence 기록의 `trust=user-pinned-rank-map;source-comparison-only` 표시는 이 한계를 유지한다. 앱의 신뢰 설정에서 고정 commitment를 제공하지 못하면 Solana 위원회 검증은 보류 상태여야 한다.
+
+## 코드 책임 경계
+
+- `AlpenglowHttpTransport.kt`: 삽입형 HTTP 전송, 크기/시간 상한, 리다이렉트 차단, 429/503 재시도.
+- `AlpenglowSources.kt`: 설정·rank map 신뢰 anchor·Pipe/RPC wire 파서.
+- `SolanaAlpenglowAdapter.kt`: 양 출처 조회, 일치 확인, anchor 확인 및 evidence 생성.
+- `SolanaAlpenglowEvidenceVerifier.kt`: BLS 서명·block ID·bitmap·지분 threshold 검증.
+- `AlpenglowProofEncoding.kt`: bitmap, canonical commitment, 정규화 및 인코딩 도구.
+
+각 레이어는 단일 책임을 갖도록 분리했다. 새 파일들은 기존 `adapters/solana-alpenglow` 모듈 내부에만 있다.
 
 ## 시험 벡터와 시험 상태
 
 `src/test/resources/vectors/`에 공개 Pipe mainnet 인증서(slot 478807913), 공식 JSON-RPC rank map(epoch 1108), 공개 Pipe voters rank map(epoch 1108)을 원형 데이터로 저장했다. JUnit 시험은 이 fixture를 연결해 코어 검증 성공과 슬롯·block ID·서명·bitmap 변조 거부, rank-map 불일치, bitmap 길이/순위 수, 중복, 시간 초과·과대 응답, 429·503 재시도 경로를 검사하도록 작성했다.
 
-**실제 실행 결과는 미실시**다. 제공된 Gradle wrapper는 Gradle 8.10.2 배포본을 받으려 했으나 이 실행 환경의 외부 네트워크가 차단되어 실패했다. 따라서 새 시험과 잠금판 기존 시험의 통과를 주장하지 않는다.
+시험에는 기존 정상 fast-finalization 벡터와 위조 입력 거부를 유지하고, 느린 확정 단독 응답 거부, pinned rank map anchor 누락, pinned hash와 다른 rank map 거부를 추가했다. 실행 결과는 보고서에 실행 로그와 함께 별도 기재한다.
 
 ## 합치기 요청
 

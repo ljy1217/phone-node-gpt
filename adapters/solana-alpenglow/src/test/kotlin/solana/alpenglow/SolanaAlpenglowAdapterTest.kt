@@ -26,7 +26,7 @@ class SolanaAlpenglowAdapterTest {
             .verify(adapter, trust)
         assertEquals(ResultStatus.VERIFIED, result.status, result.reasons.toString())
         assertEquals(478807913L, result.record?.slot)
-        assertTrue(result.record!!.voteSignaturesHash.startsWith("trust=multi-source-comparison-only;sha256="))
+        assertTrue(result.record!!.voteSignaturesHash.startsWith("trust=user-pinned-rank-map;source-comparison-only;sha256="))
         assertEquals(646, trust.members.size)
         assertEquals(4, transport.rankMapReads)
         assertEquals(4, transport.certificateReads)
@@ -92,6 +92,48 @@ class SolanaAlpenglowAdapterTest {
         }
     }
 
+    @Test fun `two matching rankmap sources without a pinned trust anchor are not trusted`() {
+        val transport = FixtureTransport(certificate, pipeRankMap, rpcRankMap)
+        val config = SolanaAlpenglowConfig(
+            certificateSources=listOf(base, secondBase),
+            rankMapSources=listOf(base, "https://api.mainnet-beta.solana.com")
+        )
+        val error = assertThrows(RuntimeException::class.java) {
+            SolanaAlpenglowAdapter(config, transport).refreshTrust(
+                TrustSnapshot(1108, emptyList(), chainIdentifier="solana:mainnet-beta")
+            )
+        }
+        assertTrue(error.message.orEmpty().contains("RANK_MAP_TRUST_ANCHOR_REQUIRED"), error.message)
+    }
+
+    @Test fun `matching but altered rankmaps do not match the pinned commitment`() {
+        val pipe = com.google.gson.JsonParser.parseString(pipeRankMap).asJsonObject
+        val pipeRows = pipe.getAsJsonArray("accounts")
+        val pipeFirst = pipeRows[0].asJsonObject
+        pipeFirst.addProperty("stake", pipeFirst.get("stake").asLong + 1)
+        pipe.addProperty("total_stake", pipe.get("total_stake").asLong + 1)
+
+        val rpc = com.google.gson.JsonParser.parseString(rpcRankMap).asJsonObject
+        val rpcMap = rpc.getAsJsonObject("result").getAsJsonObject("value")
+        val rpcFirst = rpcMap.getAsJsonArray("validators")[0].asJsonObject
+        rpcFirst.addProperty("stake", rpcFirst.get("stake").asLong + 1)
+        rpcMap.addProperty("totalStake", rpcMap.get("totalStake").asLong + 1)
+
+        val error = assertThrows(RuntimeException::class.java) {
+            adapter(FixtureTransport(certificate, pipe.toString(), rpc.toString()))
+                .refreshTrust(TrustSnapshot(1108, emptyList(), chainIdentifier="solana:mainnet-beta"))
+        }
+        assertTrue(error.message.orEmpty().contains("RANK_MAP_TRUST_ANCHOR_MISMATCH"), error.message)
+    }
+
+    @Test fun `slow finality evidence without independently checked pair is unverified`() {
+        val root = com.google.gson.JsonParser.parseString(certificate).asJsonObject
+        root.getAsJsonObject("finalization").addProperty("kind", "slow-finalization")
+        val result = runVerification(FixtureTransport(root.toString(), pipeRankMap, rpcRankMap))
+        assertNotEquals(ResultStatus.VERIFIED, result.status, result.reasons.toString())
+        assertTrue(result.reasons.any { it.contains("UNVERIFIED_UNKNOWN_CERTIFICATE_KIND") }, result.reasons.toString())
+    }
+
     @Test fun `bitmap rank count mismatch is rejected`() {
         val changed = certificate.replaceFirst("008602ff", "008702ff")
         val result = runVerification(FixtureTransport(changed, pipeRankMap, rpcRankMap))
@@ -139,6 +181,7 @@ class SolanaAlpenglowAdapterTest {
             SolanaAlpenglowConfig(
                 certificateSources=listOf(base, secondBase),
                 rankMapSources=listOf(base, "https://api.mainnet-beta.solana.com"),
+                trustedRankMapAnchor=anchor(),
                 dataLimitBytes=64
             ), transport
         )
@@ -197,6 +240,7 @@ class SolanaAlpenglowAdapterTest {
         SolanaAlpenglowConfig(
             certificateSources=listOf(base, secondBase),
             rankMapSources=listOf(base, "https://api.mainnet-beta.solana.com"),
+            trustedRankMapAnchor=anchor(),
             dataLimitBytes=2_000_000
         ), http
     )
@@ -205,6 +249,11 @@ class SolanaAlpenglowAdapterTest {
         val adapter = adapter(http)
         val trust = adapter.refreshTrust(TrustSnapshot(1108, emptyList(), chainIdentifier="solana:mainnet-beta"))
         return VerificationEngine(SignatureVerifier { _, _, _, _ -> false }, evidenceVerifiers=listOf(adapter.evidenceVerifier)).verify(adapter, trust)
+    }
+
+    private fun anchor(): RankMapTrustAnchor {
+        val map = PipeVotersRankMapProvider().fetch(base, 1108, 478807913) { _, _ -> pipeRankMap }
+        return RankMapTrustAnchor(1108, "solana:mainnet-beta", rankMapCommitmentHash(map))
     }
 
     private fun resource(path: String) = javaClass.classLoader.getResource(path)!!.readText()
