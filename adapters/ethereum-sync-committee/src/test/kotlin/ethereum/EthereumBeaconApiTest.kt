@@ -13,6 +13,20 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class EthereumBeaconApiTest {
+    @Test fun jsonEnvelopeBoundsRejectDeepNestingAndExcessiveStructuralTokens() {
+        assertThrows(IllegalArgumentException::class.java) {
+            BeaconJsonBounds.check("[".repeat(BeaconJsonBounds.MAX_DEPTH + 1) + "0" + "]".repeat(BeaconJsonBounds.MAX_DEPTH + 1))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            BeaconJsonBounds.check("[" + List(BeaconJsonBounds.MAX_STRUCTURAL_TOKENS / 2 + 1_000) { "0" }.joinToString(",") + "]")
+        }
+    }
+
+    @Test fun jsonEnvelopeBoundsRejectOversizedStringBeforeGsonTreeCreation() {
+        val payload = "{\"value\":\"" + "x".repeat(BeaconJsonBounds.MAX_STRING_CHARS + 1) + "\"}"
+        assertThrows(IllegalArgumentException::class.java) { BeaconJsonBounds.check(payload) }
+    }
+
     private fun root(byte: Char = 'a') = "0x" + byte.toString().repeat(64)
 
     @Test fun `bootstrap URL validates 32 byte root and preserves hex prefix`() {

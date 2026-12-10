@@ -5,7 +5,7 @@ import java.security.MessageDigest
 
 /** Parsed Bitcoin mainnet block header. Raw bytes retain the 80-byte wire order. */
 data class BitcoinHeader private constructor(
-    val raw: ByteArray,
+    private val rawBytes: ByteArray,
     val version: Long,
     val previousHash: String,
     val merkleRoot: String,
@@ -14,6 +14,8 @@ data class BitcoinHeader private constructor(
     val nonce: Long,
     val hash: String
 ) {
+    /** Return a defensive copy so callers cannot desynchronize raw bytes from parsed fields/hash. */
+    val raw: ByteArray get() = rawBytes.copyOf()
     val target: BigInteger get() = decodeCompactTarget(bits)
     val work: BigInteger get() = BLOCK_WORK_DIVIDEND.divide(target.add(BigInteger.ONE))
 
@@ -32,7 +34,7 @@ data class BitcoinHeader private constructor(
             val copy = bytes.copyOf()
             val doubleHash = sha256d(copy)
             return BitcoinHeader(
-                raw = copy,
+                rawBytes = copy,
                 version = uint32LE(copy, 0),
                 previousHash = copy.copyOfRange(4, 36).reversedArray().toHex(),
                 merkleRoot = copy.copyOfRange(36, 68).reversedArray().toHex(),

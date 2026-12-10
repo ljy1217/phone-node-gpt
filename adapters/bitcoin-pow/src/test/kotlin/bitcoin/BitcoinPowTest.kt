@@ -37,12 +37,15 @@ class BitcoinPowTest {
         assertThrows(IllegalArgumentException::class.java) { BitcoinPowVerifier.checkProofOfWork(changed) }
     }
 
-    @Test fun publicProofCheckRehashesMutableRawInsteadOfTrustingCachedDisplayHash() {
+    @Test fun rawGetterReturnsDefensiveCopyAndCannotDesynchronizeHeaderFields() {
         val parsed = BitcoinHeader.fromHex(GENESIS)
         val originalHash = parsed.hash
-        parsed.raw[76] = (parsed.raw[76].toInt() xor 1).toByte()
+        val exposedBytes = parsed.raw
+        exposedBytes[76] = (exposedBytes[76].toInt() xor 1).toByte()
         assertEquals(originalHash, parsed.hash)
-        assertThrows(IllegalArgumentException::class.java) { BitcoinPowVerifier.checkProofOfWork(parsed) }
+        BitcoinPowVerifier.checkProofOfWork(parsed)
+        assertArrayEquals(BitcoinHeader.hexToBytes(GENESIS), parsed.raw)
+        assertThrows(IllegalArgumentException::class.java) { BitcoinPowVerifier.checkProofOfWork(BitcoinHeader.fromBytes(exposedBytes)) }
     }
 
     @Test fun optimizedVerifyMatchesPreviousFullRehashPathOnMainnetRetargetVector() {

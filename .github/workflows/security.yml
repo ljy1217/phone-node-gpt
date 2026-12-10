@@ -1,0 +1,74 @@
+name: 모바일1 보안 및 장시간 회귀 검사
+
+on:
+  push:
+    branches:
+      - 'development/**'
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: '17 3 * * *'
+    - cron: '29 4 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile1-security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+
+  codeql:
+    name: CodeQL static analysis
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: java-kotlin
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+
+  weekly-resource-regression:
+    name: Weekly repeated JVM and Android regression
+    if: github.event_name == 'schedule' && github.event.schedule == '29 4 * * 0'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Repeat JVM regression suite three times
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          for run in 1 2 3; do
+            echo "JVM regression iteration ${run}/3"
+            ./gradlew --no-daemon test
+          done
+      - name: Run Android unit suite and assemble APK
+        run: |
+          chmod +x ./android/gradlew
+          ./android/gradlew --no-daemon -p android :app:testDebugUnitTest :app:assembleDebug

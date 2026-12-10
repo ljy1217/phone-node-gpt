@@ -22,9 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Install JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -35,7 +35,7 @@ jobs:
           ./gradlew --no-daemon test
       - name: Upload JVM test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mobile1-jvm-test-results-${{ github.sha }}
           path: '**/build/test-results/**/*.xml'
@@ -47,9 +47,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Install JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -84,7 +84,7 @@ jobs:
           ./android/gradlew --no-daemon -p android :app:testDebugUnitTest :app:assembleDebug
       - name: Upload Android test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mobile1-android-test-results-${{ github.sha }}
           path: 'android/**/build/test-results/**/*.xml'
@@ -95,7 +95,7 @@ jobs:
           sha256sum android/app/build/outputs/apk/debug/app-debug.apk \
             > android/app/build/outputs/apk/debug/app-debug.apk.sha256
       - name: Upload test-build APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mobile1-debug-${{ github.sha }}
           path: |

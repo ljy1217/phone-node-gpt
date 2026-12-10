@@ -180,7 +180,9 @@ class EthereumLiveLightClient(private val config: EthereumLightClientConfig, pri
         val updates = config.sources.flatMap { source -> api.updates(source, bootstrapPeriod, requestedUpdateCount) }
             .distinctBy { "${it.signatureSlot}:${it.nextSyncCommittee?.hashTreeRoot()?.hex() ?: ""}" }
             .sortedBy { it.signatureSlot }
+        require(updates.size <= MAX_VERIFIED_UPDATES_PER_RUN) { "BEACON_UPDATE_RESOURCE_LIMIT:${updates.size}" }
         for (update in updates) {
+            control.check()
             if (update.signatureSlot <= bootSlot) continue
             val signaturePeriod = config.periodAt(update.signatureSlot)
             verifyApiVersion(update.apiVersion, update.attestedHeader.slot)
@@ -189,7 +191,7 @@ class EthereumLiveLightClient(private val config: EthereumLightClientConfig, pri
                 "SYNC_COMMITTEE_PERIOD_SKIP_OR_ROLLBACK"
             }
             val current = committees[signaturePeriod] ?: error("SYNC_COMMITTEE_FOR_SIGNATURE_PERIOD_UNKNOWN")
-            verifySignature(update, current, currentSlot)
+            verifySignature(update, current, currentSlot, control)
             update.finalizedHeader?.let { finalized ->
                 val branch = update.finalityBranch ?: error("FINALITY_BRANCH_MISSING")
                 val rule = config.forkAtSlot(update.attestedHeader.slot)
@@ -222,6 +224,7 @@ class EthereumLiveLightClient(private val config: EthereumLightClientConfig, pri
         }
 
         val verifiedFinality = config.sources.map { source ->
+            control.check()
             val finality = api.finalityUpdate(source)
             verifyApiVersion(finality.apiVersion, finality.attestedHeader.slot)
             val finalized = finality.finalizedHeader ?: error("FINALIZED_HEADER_MISSING")
@@ -232,7 +235,7 @@ class EthereumLiveLightClient(private val config: EthereumLightClientConfig, pri
                 "SYNC_COMMITTEE_PERIOD_SKIP_OR_ROLLBACK"
             }
             val committee = committees[signaturePeriod] ?: error("SYNC_COMMITTEE_FOR_SIGNATURE_PERIOD_UNKNOWN")
-            verifySignature(finality, committee, currentSlot)
+            verifySignature(finality, committee, currentSlot, control)
             val rule = config.forkAtSlot(finality.attestedHeader.slot)
             verifyBranch(finalized.hashTreeRoot(), branch, rule.finalizedRootGindex,
                 finality.attestedHeader.stateRoot, "FINALITY_BRANCH_INVALID")
@@ -268,7 +271,13 @@ class EthereumLiveLightClient(private val config: EthereumLightClientConfig, pri
         require(version.equals(rule.apiVersion, true)) { "BEACON_API_FORK_VERSION_MISMATCH" }
     }
 
-    private fun verifySignature(update: BeaconLightClientUpdateData, committee: SyncCommittee, currentSlot: Long) {
+    private fun verifySignature(
+        update: BeaconLightClientUpdateData,
+        committee: SyncCommittee,
+        currentSlot: Long,
+        control: BeaconRequestControl
+    ) {
+        control.check()
         val bits = update.syncCommitteeBits
         require(bits.size == 64 && update.aggregateSignature.size == 96) { "SYNC_AGGREGATE_LENGTH_INVALID" }
         require(isFreshSignatureSlot(update.signatureSlot, currentSlot, config.maxSignatureAgeSlots)) {
@@ -282,15 +291,18 @@ class EthereumLiveLightClient(private val config: EthereumLightClientConfig, pri
         val signingRule = config.forkAtSlot(forkVersionSlot)
         val signingRoot = ethereumSigningRoot(update.attestedHeader, signingRule.forkVersion, config.genesisValidatorsRoot)
         val curve = BLS12_381G1.createCurve()
-        val publicKeys = selected.map { i ->
+        val publicKeys = selected.mapIndexed { selectedIndex, i ->
+            if (selectedIndex % 16 == 0) control.check()
             val point = BLS12_381Serialization.decompressG1(committee.publicKeys[i], curve)
             require(point.multiply(BLS12_381G1.ORDER).isInfinity) { "BLS_PUBLIC_KEY_NOT_IN_SUBGROUP" }
             point
         }.toTypedArray()
         val aggregate = BLS12_381Serialization.decompressG2(update.aggregateSignature)
+        control.check()
         require(BLS12_381ProofOfPossession.fastAggregateVerify(publicKeys, signingRoot, aggregate)) {
             "BLS_AGGREGATE_SIGNATURE_INVALID"
         }
+        control.check()
     }
 
     private fun verifyBranch(leafRoot: ByteArray, branch: List<ByteArray>, generalizedIndex: Long,
@@ -451,6 +463,7 @@ internal class BeaconApiClient(
     }
 
     private fun parseVariableHex(value: String): ByteArray {
+        require(value.length <= 66) { "EXECUTION_EXTRA_DATA_TOO_LONG" }
         require(value.startsWith("0x") && value.length % 2 == 0 && value.drop(2).all { it.digitToIntOrNull(16) != null }) {
             "BEACON_HEX_INVALID"
         }
@@ -458,15 +471,21 @@ internal class BeaconApiClient(
     }
 
     private fun parseCommittee(obj: JsonObject): SyncCommittee {
-        val keys = obj.arrayOrThrow("pubkeys").map { parseHex(it.asString, 48) }
+        val publicKeys = obj.arrayOrThrow("pubkeys")
+        require(publicKeys.size() == SYNC_COMMITTEE_SIZE) { "SYNC_COMMITTEE_SIZE_INVALID" }
+        val keys = publicKeys.map { parseHex(it.asString, 48) }
         return SyncCommittee(keys, parseHex(obj.requiredString("aggregate_pubkey"), 48))
     }
 
-    private fun parseBranch(array: JsonArray): List<ByteArray> = array.map { parseHex(it.asString, 32) }
+    private fun parseBranch(array: JsonArray): List<ByteArray> {
+        require(array.size() <= MAX_MERKLE_BRANCH_DEPTH) { "BEACON_BRANCH_TOO_DEEP" }
+        return array.map { parseHex(it.asString, 32) }
+    }
 
     private fun parseJson(bytes: ByteArray): JsonElement {
         require(bytes.isNotEmpty()) { "BEACON_RESPONSE_EMPTY" }
         val text = bytes.toString(Charsets.UTF_8)
+        BeaconJsonBounds.check(text)
         return try { JsonParser.parseString(text) } catch (e: RuntimeException) { throw IllegalArgumentException("BEACON_JSON_INVALID", e) }
     }
 
@@ -484,6 +503,54 @@ internal class BeaconApiClient(
         countBytes(response.bytesReceived)
         require(response.statusCode == 200) { "BEACON_HTTP_STATUS:${response.statusCode}" }
         return response
+    }
+}
+
+private const val SYNC_COMMITTEE_SIZE = 512
+private const val MAX_MERKLE_BRANCH_DEPTH = 16
+private const val MAX_VERIFIED_UPDATES_PER_RUN = 128
+
+/** Reject pathological JSON before Gson allocates a full object tree. */
+internal object BeaconJsonBounds {
+    const val MAX_DEPTH = 32
+    const val MAX_STRUCTURAL_TOKENS = 32_768
+    const val MAX_STRING_CHARS = 262_144
+
+    fun check(text: String) {
+        require(text.isNotEmpty()) { "BEACON_RESPONSE_EMPTY" }
+        var depth = 0
+        var tokens = 0
+        var stringChars = 0
+        var inString = false
+        var escaped = false
+        var inPrimitive = false
+        for (char in text) {
+            if (inString) {
+                if (escaped) escaped = false
+                else when (char) {
+                    '\\' -> escaped = true
+                    '"' -> inString = false
+                    else -> {
+                        stringChars++
+                        require(stringChars <= MAX_STRING_CHARS) { "BEACON_JSON_STRING_TOO_LONG" }
+                    }
+                }
+                continue
+            }
+            if (char.isWhitespace()) {
+                inPrimitive = false
+                continue
+            }
+            when (char) {
+                '"' -> { inPrimitive = false; inString = true; stringChars = 0; tokens++ }
+                '{', '[' -> { inPrimitive = false; depth++; tokens++; require(depth <= MAX_DEPTH) { "BEACON_JSON_DEPTH_LIMIT" } }
+                '}', ']' -> { inPrimitive = false; depth--; tokens++; require(depth >= 0) { "BEACON_JSON_INVALID" } }
+                ',', ':' -> { inPrimitive = false; tokens++ }
+                else -> if (!inPrimitive) { inPrimitive = true; tokens++ }
+            }
+            require(tokens <= MAX_STRUCTURAL_TOKENS) { "BEACON_JSON_TOKEN_LIMIT" }
+        }
+        require(!inString && depth == 0) { "BEACON_JSON_INVALID" }
     }
 }
 
