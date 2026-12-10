@@ -22,12 +22,20 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
     @Volatile private var activeExecutor: ExecutorService? = null
     @Volatile private var measurementStart: MeasurementJournal.Start? = null
     @Volatile private var mobileRunControl: core.RunControl? = null
+    @Volatile private var activeProfileId: String? = null
+    @Volatile private var profileRunLease: ProfileRunGate.Lease? = null
     private data class LiveOutcome(
         val verification: core.VerificationResult,
         val bytesReceived: Long?,
         val ethereumCandidate: ethereum.EthereumCheckpointCandidate? = null,
         val ethereumStore: EthereumCheckpointStore? = null,
     )
+
+    override fun onStopped() {
+        mobileRunControl?.cancel("WORK_CANCELLED")
+        activeTask?.cancel(true)
+        super.onStopped()
+    }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         // CoroutineWorker cancels this coroutine on stop; also cancel the blocking task.
@@ -161,6 +169,13 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
     private fun runMobileRuntime(profileId: String, prefs: android.content.SharedPreferences): Result {
         val mobileStartedAt = SystemClock.elapsedRealtime()
         val profiles = NodeProfileStore(applicationContext)
+        activeProfileId = profileId
+        val selectedProfileId = runCatching { profiles.selected()?.profileId }.getOrNull()
+        if (selectedProfileId != profileId)
+            return finishMobileRuntime(prefs, "UNAVAILABLE", "PROFILE_NO_LONGER_SELECTED", null, null)
+        profileRunLease = ProfileRunGate.tryAcquire()
+        if (profileRunLease == null)
+            return finishMobileRuntime(prefs, "UNAVAILABLE", "DUPLICATE_RUN_REJECTED", null, null)
         val profile = runCatching { profiles.get(profileId) }.getOrNull()
         if (profile == null || !profile.trustConfirmed)
             return finishMobileRuntime(prefs, "UNAVAILABLE", "TRUST_PROFILE_MISSING_OR_UNCONFIRMED", null, null)
@@ -190,8 +205,9 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
             deadlineMillis = minOf(profile.budget.deadlineMillis, RunPolicy.MAX_RUN_MS.toLong())
         )
         val guardedControl = GuardedRunControl(core.BoundedRunControl(boundedBudget)) { safeResourceSample(applicationContext) }
-        mobileRunControl = guardedControl
-        val result = try { registry.verify(profile, guardedControl) }
+        val cancellableControl = CancellationAwareRunControl(guardedControl)
+        mobileRunControl = cancellableControl
+        val result = try { registry.verify(profile, cancellableControl) }
         catch (t: Throwable) {
             mobileRunControl = null
             return finishMobileRuntime(prefs, "UNAVAILABLE", "RUNTIME_ERROR:${t.javaClass.simpleName}", null, null)
@@ -277,6 +293,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         bytes: Long? = null
     ): Result {
         val editor = prefs.edit().putString("mobileRuntimeStatus", state).putString("mobileReason", reason)
+            .putString("lastResultProfileId", activeProfileId ?: "")
             .putString("proofStatus", proofStatus ?: "NOT_RUN")
             .putString("sourcePolicyStatus", sourcePolicyStatus ?: "NOT_RUN")
             .putLong("lastAt", System.currentTimeMillis())
@@ -286,6 +303,10 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
             runCatching { MeasurementJournal(applicationContext).append(applicationContext, start, bytes, state, reason) }
             measurementStart = null
         }
+        profileRunLease?.close()
+        profileRunLease = null
+        mobileRunControl = null
+        activeProfileId = null
         return Result.success()
     }
 

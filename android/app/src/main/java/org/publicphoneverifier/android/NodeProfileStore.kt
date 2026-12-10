@@ -86,7 +86,11 @@ internal class NodeProfileStore(context: Context) {
         } else profile.anchor
         val next = profile.copy(anchor = nextAnchor, current = update.candidate)
         val all = readAll().toMutableMap().apply { put(profileId, next) }
-        writeAll(all, profileId)
+        // Advancing a worker-owned checkpoint must not override the user's
+        // profile selection if it changed while verification was running.
+        val selectedId = readRootOrEmpty().optString("selected", profileId)
+            .takeIf { it in all } ?: profileId
+        writeAll(all, selectedId)
         return next
     }
 

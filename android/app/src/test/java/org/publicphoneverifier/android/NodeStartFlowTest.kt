@@ -194,6 +194,13 @@ class NodeStartFlowTest {
                 listOf("publicnode", "chainsafe"), "22".repeat(32), period, 15_818_818
             )).copy(trustConfirmed = true)
             store.put(anchorProfile, explicitTrustConfirmation = true)
+            val otherChain = ChainRef("other-chain", "other-network")
+            val otherPoint = ChainCheckpoint(otherChain, "1", "other-block")
+            val otherProfile = MobileNodeProfile(
+                NodeProfileStore.profileId(otherChain), TrustAnchor(otherChain, otherPoint, "other-anchor", byteArrayOf(9)),
+                otherPoint, anchorProfile.sources, anchorProfile.budget, true
+            )
+            store.put(otherProfile, explicitTrustConfirmation = true)
             val old = anchorProfile.current
             val periodContext = java.nio.ByteBuffer.allocate(8).putLong(period).array()
             val candidate = ChainCheckpoint(old.chain, "15818819", "33".repeat(32), periodContext)
@@ -216,8 +223,11 @@ class NodeStartFlowTest {
             )
             assertEquals(core.ResultStatus.VERIFIED, proof.status)
             val update = requireNotNull(proof.candidateUpdate)
+            store.select(otherProfile.profileId)
             val advanced = store.advance(anchorProfile.profileId, update,
                 ethereum.EthereumMobilePlugin().descriptor.checkpointComparator)
+            assertEquals("checkpoint commit must preserve a profile selected during verification",
+                otherProfile.profileId, store.selected()?.profileId)
             assertEquals(candidate, advanced.current)
             assertEquals(candidate, advanced.anchor.checkpoint)
             assertEquals("ethereum-verified-roll-forward", advanced.anchor.anchorId)

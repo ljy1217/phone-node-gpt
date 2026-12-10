@@ -27,12 +27,14 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /** One native settings/status screen; it exposes no signing control or WebView. */
 class StatusActivity : Activity() {
+    companion object { private const val MOBILE_WORK_NAME = "mobile-runtime-selected-profile-v2" }
     private lateinit var status: TextView
     private lateinit var chainInfo: TextView
     private lateinit var startNodeButton: Button
@@ -55,6 +57,9 @@ class StatusActivity : Activity() {
     private lateinit var ethereumSlot: EditText
     private val fileRequest = 442
     private val profileRequest = 443
+    private val documentExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "mobile1-document-import").apply { isDaemon = true }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -217,6 +222,11 @@ class StatusActivity : Activity() {
 
     override fun onResume() { super.onResume(); if (::status.isInitialized) refresh() }
 
+    override fun onDestroy() {
+        documentExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
     private fun fillBitcoinDefaults() {
         source1.setText(BitcoinDefaults.SOURCE_ONE); source2.setText(BitcoinDefaults.SOURCE_TWO)
         val anchor = CheckpointStore(this).getOrCreateDefault()
@@ -263,7 +273,10 @@ class StatusActivity : Activity() {
             .setPositiveButton("확인하고 저장") { _, _ -> runCatching {
                 val confirmed = profile.copy(trustConfirmed = true)
                 NodeProfileStore(this).put(confirmed, explicitTrustConfirmation = true)
-            }.onSuccess { toast("프로필 저장됨. 플러그인 지원 여부를 확인합니다."); refresh() }
+            }.onSuccess {
+                cancelMobileWork()
+                toast("프로필 저장됨. 플러그인 지원 여부를 확인합니다."); refresh()
+            }
                 .onFailure { toast(it.message ?: "프로필 저장 실패") } }
             .show()
     }
@@ -275,22 +288,33 @@ class StatusActivity : Activity() {
     @Deprecated("Use Activity Result API in a later UI-only change")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == profileRequest && resultCode == RESULT_OK) runCatching {
-            val uri = SelectedDocumentInput.requireGrantedContentUri(data)
-            val profileBytes = SelectedDocumentInput.readBounded(this, uri, NodeProfileStore.MAX_PROFILE_IMPORT_BYTES)
-            val profile = NodeProfileStore(this).parseUntrustedImport(profileBytes)
-            showProfileConfirmation(profile)
-        }.onFailure { toast(it.message ?: "프로필 파일을 읽을 수 없습니다") }
-        if (requestCode == fileRequest && resultCode == RESULT_OK) runCatching {
-            val uri = SelectedDocumentInput.requireGrantedContentUri(data)
-            val bytes = SelectedDocumentInput.readBounded(this, uri, 1_048_576)
-            AlertDialog.Builder(this).setTitle("신뢰 스냅샷 확인")
-                .setMessage("신뢰 대상과 지분 기준을 직접 검토했습니까?")
-                .setNegativeButton("취소", null)
-                .setPositiveButton("확인했음") { _, _ -> runCatching { NodeConfig.saveSnapshot(this, bytes, humanConfirmed = true) }
-                    .onSuccess { toast("스냅샷 저장됨") }.onFailure { toast(it.message ?: "스냅샷 오류") } }
-                .show()
-        }.onFailure { toast(it.message ?: "스냅샷 오류") }
+        if ((requestCode == profileRequest || requestCode == fileRequest) && resultCode == RESULT_OK) {
+            val uri = runCatching { SelectedDocumentInput.requireGrantedContentUri(data) }
+                .getOrElse { toast(it.message ?: "문서 선택 오류"); return }
+            documentExecutor.execute {
+                val parsed = runCatching {
+                    val limit = if (requestCode == profileRequest) NodeProfileStore.MAX_PROFILE_IMPORT_BYTES else 1_048_576
+                    val bytes = SelectedDocumentInput.readBounded(this, uri, limit)
+                    if (requestCode == profileRequest) NodeProfileStore(this).parseUntrustedImport(bytes) else bytes
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    parsed.onSuccess { value ->
+                        if (requestCode == profileRequest) showProfileConfirmation(value as MobileNodeProfile)
+                        else showSnapshotConfirmation(value as ByteArray)
+                    }.onFailure { toast(it.message ?: "문서 파일을 읽을 수 없습니다") }
+                }
+            }
+        }
+    }
+
+    private fun showSnapshotConfirmation(bytes: ByteArray) {
+        AlertDialog.Builder(this).setTitle("신뢰 스냅샷 확인")
+            .setMessage("신뢰 대상과 지분 기준을 직접 검토했습니까?")
+            .setNegativeButton("취소", null)
+            .setPositiveButton("확인했음") { _, _ -> runCatching { NodeConfig.saveSnapshot(this, bytes, humanConfirmed = true) }
+                .onSuccess { toast("스냅샷 저장됨") }.onFailure { toast(it.message ?: "스냅샷 오류") } }
+            .show()
     }
 
     private fun updateChainPanel(choice: ChainChoice) {
@@ -311,6 +335,9 @@ class StatusActivity : Activity() {
         val selectedProfile = runCatching { profiles.selected() }.getOrNull()
         val preflight = MobileNodeController(profiles, runtime).preflight(selectedProfile?.profileId)
         val selectedAvailable = selectedProfile != null && preflight == null
+        val resultProfileId = p.getString("lastResultProfileId", "").orEmpty()
+        val resultProfile = resultProfileId.takeIf { it.isNotBlank() }?.let { runCatching { profiles.get(it) }.getOrNull() }
+        val resultMatchesSelection = selectedProfile != null && selectedProfile.profileId == resultProfileId
         startNodeButton.isEnabled = selectedAvailable
         stopNodeButton.isEnabled = selectedProfile != null
         chainInfo.text = when {
@@ -330,10 +357,10 @@ class StatusActivity : Activity() {
         val daily = MeasurementJournal(this).daily()
         status.text = listOf(
             "검증 상태   ${p.getString("mobileRuntimeStatus", "시작 전")}",
-            "판정 결과   ${p.getString("proofStatus", "기록 없음")} · 출처 ${p.getString("sourcePolicyStatus", "기록 없음")}",
-            "체인   ${selectedProfile?.chain?.chainId ?: activeChain.label}",
-            "최근 확정 높이   $confirmedHeight",
-            "최근 확정 해시   $confirmedHash",
+            "판정 결과   ${if (resultMatchesSelection) p.getString("proofStatus", "기록 없음") else "현재 선택 프로필의 검증 결과 없음"} · 출처 ${if (resultMatchesSelection) p.getString("sourcePolicyStatus", "기록 없음") else "기록 미연결"}",
+            "결과 체인   ${if (resultMatchesSelection) selectedProfile!!.chain.chainId else resultProfile?.chain?.chainId?.let { "$it (현재 선택 프로필과 다름)" } ?: "선택 프로필 결과 없음"}",
+            "최근 확정 높이   ${if (resultMatchesSelection) confirmedHeight else "현재 선택 프로필 결과 아님"}",
+            "최근 확정 해시   ${if (resultMatchesSelection) confirmedHash else "현재 선택 프로필 결과 아님"}",
             "신뢰 시작점   $trustCheckpoint",
             "마지막 실행   $time",
             "오늘 작업   전체 ${daily.runs}회 · 검증 완료 ${daily.verifiedRuns}회 · 수신 ${daily.knownBytes}바이트 · 바이트 미확인 ${daily.runsWithoutByteCount}회",
@@ -376,23 +403,31 @@ class StatusActivity : Activity() {
         refresh()
     }
 
-    private fun mobileWorkName(profileId: String) = "mobile-runtime-" + core.sha256(profileId).take(24)
+    private fun legacyMobileWorkName(profileId: String) = "mobile-runtime-" + core.sha256(profileId).take(24)
 
     private fun enqueueMobileWork(profileId: String): Boolean = runCatching {
+        val manager = WorkManager.getInstance(this)
+        // Migrate/cancel every per-profile schedule from earlier releases. The
+        // single stable name below makes the profile selection mutually exclusive.
+        runCatching { NodeProfileStore(this).all().forEach { manager.cancelUniqueWork(legacyMobileWorkName(it.profileId)) } }
+        manager.cancelUniqueWork(legacyMobileWorkName(profileId))
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
             .setRequiresBatteryNotLow(true).build()
         val request = PeriodicWorkRequestBuilder<NodeWorker>(15, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .setInputData(workDataOf(NodeWorker.INPUT_PROFILE_ID to profileId)).build()
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            mobileWorkName(profileId), ExistingPeriodicWorkPolicy.KEEP, request
-        )
+        manager.enqueueUniquePeriodicWork(MOBILE_WORK_NAME, ExistingPeriodicWorkPolicy.REPLACE, request)
         true
     }.getOrDefault(false)
 
+    private fun cancelMobileWork() {
+        val manager = WorkManager.getInstance(this)
+        manager.cancelUniqueWork(MOBILE_WORK_NAME)
+        runCatching { NodeProfileStore(this).all().forEach { manager.cancelUniqueWork(legacyMobileWorkName(it.profileId)) } }
+    }
+
     private fun stopMobileNode() {
-        val selected = runCatching { NodeProfileStore(this).selected() }.getOrNull() ?: return
-        WorkManager.getInstance(this).cancelUniqueWork(mobileWorkName(selected.profileId))
+        cancelMobileWork()
         getSharedPreferences("node_status_v1", MODE_PRIVATE).edit()
             .putString("mobileRuntimeStatus", "UNAVAILABLE")
             .putString("mobileReason", "USER_STOP_REQUESTED")

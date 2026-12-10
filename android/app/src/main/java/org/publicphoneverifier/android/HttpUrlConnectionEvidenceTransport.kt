@@ -41,6 +41,7 @@ internal class HttpUrlConnectionEvidenceTransport(
             control.reserveAttempt(0)
             attempts++
             val connection = connectionFactory(target.toURL())
+            val cancellationRegistration = (control as? ConnectionCancellation)?.register(connection)
             var response: EvidenceResponse? = null
             try {
                 connection.instanceFollowRedirects = false
@@ -69,6 +70,7 @@ internal class HttpUrlConnectionEvidenceTransport(
                 control.checkActive()
                 throw e
             } finally {
+                cancellationRegistration?.close()
                 connection.disconnect()
             }
 
