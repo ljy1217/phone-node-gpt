@@ -58,6 +58,8 @@ class StatusActivity : Activity() {
     }
     private lateinit var status: TextView
     private lateinit var chainInfo: TextView
+    private lateinit var liveChainStatus: TextView
+    private lateinit var liveRefreshButton: Button
     private lateinit var startNodeButton: Button
     private lateinit var stopNodeButton: Button
     private lateinit var bitcoinPanel: LinearLayout
@@ -84,6 +86,13 @@ class StatusActivity : Activity() {
     private val screenExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "mobile1-status-state").apply { isDaemon = true }
     }
+    private val liveObservationExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "mobile1-live-chain-observation").apply { isDaemon = true }
+    }
+    private val liveObservationMonitor = LiveChainHeadMonitor()
+    private val liveObservationInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var liveDashboardActive = false
+    private val liveRefreshRunnable = Runnable { refreshLiveChainObservations() }
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var workInfos: List<WorkInfo> = emptyList()
     private var observedWork: LiveData<List<WorkInfo>>? = null
@@ -143,6 +152,26 @@ class StatusActivity : Activity() {
             setTextColor(Color.rgb(103, 97, 119))
             setPadding(0, dp(3), 0, dp(14))
         })
+        content.addView(TextView(this).apply {
+            text = "비트코인·이더리움·솔라나 최신 상태 관측 · 화면이 열려 있을 때 30초 간격 갱신\nRPC/공개 API 관측이며 암호학적 검증 결과나 합의 완료를 뜻하지 않습니다."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Color.rgb(103, 97, 119))
+            setPadding(0, dp(2), 0, dp(6))
+        })
+        liveChainStatus = TextView(this).apply {
+            text = "비트코인 · 조회 대기\n이더리움 · 조회 대기\n솔라나 · RPC 주소 설정 필요"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(Color.rgb(47, 42, 61))
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = roundedSurface(Color.WHITE, 16)
+        }
+        content.addView(liveChainStatus, lp())
+        liveRefreshButton = Button(this).apply {
+            text = "세 체인 지금 새로고침"
+            setOnClickListener { refreshLiveChainObservations() }
+        }
+        content.addView(liveRefreshButton, lp())
         chainInfo = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.rgb(63, 48, 106))
@@ -282,6 +311,8 @@ class StatusActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        liveDashboardActive = true
+        refreshLiveChainObservations()
         if (::status.isInitialized) {
             if (VerificationRunState.snapshot(getSharedPreferences("node_status_v1", MODE_PRIVATE)).cancelState == "CANCEL_REQUESTED") {
                 // Retry reconciliation after Activity/process recreation. The
@@ -293,13 +324,44 @@ class StatusActivity : Activity() {
         }
     }
 
+    override fun onPause() {
+        liveDashboardActive = false
+        mainHandler.removeCallbacks(liveRefreshRunnable)
+        super.onPause()
+    }
+
     override fun onDestroy() {
         documentExecutor.shutdownNow()
         refreshSequence++
         screenExecutor.shutdown()
+        liveObservationExecutor.shutdownNow()
+        mainHandler.removeCallbacks(liveRefreshRunnable)
         observedWork?.removeObserver(workObserver)
         observedWork = null
         super.onDestroy()
+    }
+
+    private fun refreshLiveChainObservations() {
+        if (!::liveChainStatus.isInitialized || isFinishing || isDestroyed ||
+            !liveObservationInFlight.compareAndSet(false, true)) return
+        liveRefreshButton.isEnabled = false
+        liveChainStatus.text = "세 체인의 최신 팁 높이·finalized 슬롯을 관측 중입니다…\n관측은 검증 완료를 뜻하지 않습니다."
+        liveObservationExecutor.execute {
+            val lines = runCatching { liveObservationMonitor.observe(applicationContext) }
+                .getOrElse { listOf(LiveChainHeadMonitor.Observation("체인", "관측 실패", detail = it.message)) }
+                .joinToString("\n\n") { it.display() }
+            mainHandler.post {
+                liveObservationInFlight.set(false)
+                if (!isFinishing && !isDestroyed) {
+                    liveChainStatus.text = lines
+                    liveRefreshButton.isEnabled = true
+                    if (liveDashboardActive) {
+                        mainHandler.removeCallbacks(liveRefreshRunnable)
+                        mainHandler.postDelayed(liveRefreshRunnable, 30_000L)
+                    }
+                }
+            }
+        }
     }
 
     private fun fillBitcoinDefaults() {
