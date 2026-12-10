@@ -238,23 +238,6 @@ class StatusActivity : Activity() {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE), profileRequest)
     }
 
-    private fun readDocumentBounded(uri: android.net.Uri, limit: Int): ByteArray {
-        val input = contentResolver.openInputStream(uri) ?: error("PROFILE_FILE_OPEN_FAILED")
-        input.use { stream ->
-            val out = java.io.ByteArrayOutputStream()
-            val buffer = ByteArray(8192)
-            var total = 0
-            while (true) {
-                val count = stream.read(buffer, 0, minOf(buffer.size, limit - total + 1))
-                if (count < 0) break
-                total += count
-                require(total <= limit) { "PROFILE_IMPORT_SIZE_INVALID" }
-                out.write(buffer, 0, count)
-            }
-            return out.toByteArray()
-        }
-    }
-
     private fun showProfileConfirmation(profile: MobileNodeProfile) {
         val sources = profile.sources.joinToString("\n") { "• ${it.identity.sourceId}: ${it.route} (운영자 표시는 사용자 제공)" }
         val message = "체인: ${profile.chain.chainId}\n네트워크: ${profile.chain.networkId}\n신뢰 앵커: ${profile.anchor.anchorId}\n체크포인트: ${profile.anchor.checkpoint.position} / ${profile.anchor.checkpoint.blockId}\n\n출처:\n$sources\n\n이 파일의 체크포인트는 자동으로 신뢰되지 않습니다. 출처 주소만으로 독립 운영이 증명되지 않습니다. 위 신뢰 시작점이 맞는지 별도로 확인한 뒤 저장하세요."
@@ -277,26 +260,14 @@ class StatusActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == profileRequest && resultCode == RESULT_OK) runCatching {
-            val uri = data?.data ?: error("PROFILE_FILE_MISSING")
-            val profile = NodeProfileStore(this).parseUntrustedImport(readDocumentBounded(uri, NodeProfileStore.MAX_PROFILE_IMPORT_BYTES))
+            val uri = SelectedDocumentInput.requireGrantedContentUri(data)
+            val profileBytes = SelectedDocumentInput.readBounded(this, uri, NodeProfileStore.MAX_PROFILE_IMPORT_BYTES)
+            val profile = NodeProfileStore(this).parseUntrustedImport(profileBytes)
             showProfileConfirmation(profile)
         }.onFailure { toast(it.message ?: "프로필 파일을 읽을 수 없습니다") }
         if (requestCode == fileRequest && resultCode == RESULT_OK) runCatching {
-            val uri = data?.data ?: error("SNAPSHOT_FILE_MISSING")
-            val bytes = contentResolver.openInputStream(uri)!!.use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val buffer = ByteArray(8192)
-                var total = 0
-                while (true) {
-                    val n = input.read(buffer, 0, minOf(buffer.size, 1_048_577 - total))
-                    if (n < 0) break
-                    total += n
-                    require(total <= 1_048_576) { "SNAPSHOT_SIZE_LIMIT" }
-                    out.write(buffer, 0, n)
-                    if (total == 1_048_577) error("SNAPSHOT_SIZE_LIMIT")
-                }
-                out.toByteArray()
-            }
+            val uri = SelectedDocumentInput.requireGrantedContentUri(data)
+            val bytes = SelectedDocumentInput.readBounded(this, uri, 1_048_576)
             AlertDialog.Builder(this).setTitle("신뢰 스냅샷 확인")
                 .setMessage("신뢰 대상과 지분 기준을 직접 검토했습니까?")
                 .setNegativeButton("취소", null)
