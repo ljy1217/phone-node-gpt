@@ -247,9 +247,13 @@ class StatusActivity : Activity() {
         setContentView(scroll)
         WindowInsetPolicy.install(scroll)
         updateChainPanel(choice)
-        observedWork = WorkManager.getInstance(applicationContext)
-            .getWorkInfosForUniqueWorkLiveData(MOBILE_WORK_NAME)
-            .also { it.observeForever(workObserver) }
+        runCatching {
+            WorkManager.getInstance(applicationContext)
+                .getWorkInfosForUniqueWorkLiveData(MOBILE_WORK_NAME)
+        }.onSuccess { liveData ->
+            observedWork = liveData
+            liveData.observeForever(workObserver)
+        }
         refresh()
     }
 
