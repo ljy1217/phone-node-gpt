@@ -344,6 +344,17 @@ class StatusActivity : Activity() {
     private fun refreshLiveChainObservations() {
         if (!::liveChainStatus.isInitialized || isFinishing || isDestroyed ||
             !liveObservationInFlight.compareAndSet(false, true)) return
+        val readiness = runCatching { RunReadiness.current(applicationContext) }.getOrNull()
+        if (readiness == null || !RunPolicy.mayRun(readiness.wifi, readiness.unmetered, !readiness.batteryNotLow)) {
+            liveObservationInFlight.set(false)
+            liveRefreshButton.isEnabled = true
+            liveChainStatus.text = "관측 대기 · 비종량 Wi-Fi와 배터리 15% 초과 조건이 필요합니다.\n조건이 맞으면 세 체인을 다시 조회합니다."
+            if (liveDashboardActive) {
+                mainHandler.removeCallbacks(liveRefreshRunnable)
+                mainHandler.postDelayed(liveRefreshRunnable, 30_000L)
+            }
+            return
+        }
         liveRefreshButton.isEnabled = false
         liveChainStatus.text = "세 체인의 최신 팁 높이·finalized 슬롯을 관측 중입니다…\n관측은 검증 완료를 뜻하지 않습니다."
         liveObservationExecutor.execute {
