@@ -1,0 +1,12 @@
+Mobile1 Gradle attempts (2026-12-10 KST)
+
+1) In android/: ./gradlew testDebugUnitTest assembleDebug
+Result: Gradle wrapper tried to download Gradle 8.13 and failed before configuration with java.net.SocketException: Network is unreachable.
+
+2) In project root: ./gradlew :core:test :adapters:ethereum-sync-committee:test :android:app:testDebugUnitTest :android:app:assembleDebug
+Result: root wrapper tried to download Gradle 8.10.2 and failed before configuration with java.net.SocketException: Network is unreachable. No task execution occurred.
+
+Android Kotlin app compilation/tests and APK assembly: not run. Android SDK android.jar was not found locally. A standalone direct Kotlin compile of HttpUrlConnectionEvidenceTransport.kt against the JVM core/runtime output succeeded; that is not a substitute for Android app compilation.
+
+3) Final integration patch recheck in android/: ./gradlew testDebugUnitTest assembleDebug
+Result: wrapper again tried to download Gradle 8.13 from services.gradle.org and exited before Gradle configuration with java.net.SocketException: Network is unreachable. No Android task ran; no APK was produced.

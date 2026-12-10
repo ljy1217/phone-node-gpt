@@ -1,0 +1,105 @@
+name: 모바일1 검증
+
+on:
+  push:
+    branches:
+      - 'development/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile1-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  jvm-tests:
+    name: JVM compile and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Run all configured JVM tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon test
+      - name: Upload JVM test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile1-jvm-test-results-${{ github.sha }}
+          path: '**/build/test-results/**/*.xml'
+          if-no-files-found: warn
+          retention-days: 7
+
+  android-test-and-debug-apk:
+    name: Android unit tests and debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [[ -z "$SDKMANAGER" ]]; then
+            for candidate in \
+              "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+              "$SDK_ROOT/cmdline-tools/bin/sdkmanager" \
+              "$SDK_ROOT/tools/bin/sdkmanager"; do
+              if [[ -x "$candidate" ]]; then SDKMANAGER="$candidate"; break; fi
+            done
+          fi
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo 'ERROR: Android SDK command-line tools (sdkmanager) are unavailable on this runner.' >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Run Android unit tests and assemble debug APK
+        run: |
+          chmod +x ./android/gradlew
+          ./android/gradlew --no-daemon -p android :app:testDebugUnitTest :app:assembleDebug
+      - name: Upload Android test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile1-android-test-results-${{ github.sha }}
+          path: 'android/**/build/test-results/**/*.xml'
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Record debug APK checksum
+        run: |
+          sha256sum android/app/build/outputs/apk/debug/app-debug.apk \
+            > android/app/build/outputs/apk/debug/app-debug.apk.sha256
+      - name: Upload test-build APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile1-debug-${{ github.sha }}
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 7

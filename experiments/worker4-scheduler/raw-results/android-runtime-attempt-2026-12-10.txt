@@ -1,0 +1,10 @@
+Attempted Android build: NOT RUN.
+Reason: ANDROID_HOME unset, ANDROID_SDK_ROOT unset, no android.jar found under /opt, /usr/local, or /workspace; adb is unavailable. Therefore WorkManager/Android source was not compiled and no phone execution, wakeup, battery, thermal, or background execution measurement occurred.
+
+Attempted Gradle module test from experiments/mobile1-independent-lab:
+  ./gradlew :worker4-scheduler:test
+Result: NOT RUN. Gradle wrapper attempted https://services.gradle.org/distributions/gradle-8.13-bin.zip and failed with java.net.SocketException: Network is unreachable.
+
+JVM confirmation runner:
+  java -cp "$OUT:work/mobile1-worker4-manual:$KSTD:$GSON" mobile1.worker4.Worker4SchedulerCliKt "$PWD/mobile1-work-next/기준판/모바일1" 1 3 900000 900000 0 none 17 "$PWD/mobile1-work-next/experiments/worker4-scheduler/raw-results/jvm-confirmation-2026-12-10"
+Result: true exactOutcomeEquality; true freshnessWithinLimit; batteryBenefit=NOT_MEASURED. All strategies independently verified the same 3 mainnet proof checks and 12,144 SHA-256d operations. The modeled candidate strategies used 2 JVM worker groups versus 3 for baseline; this is not a WorkManager wakeup count. JVM class files used for this runner were previously compiled in work/mobile1-worker4-manual; only the changed CLI source was freshly compiled with the local Kotlin 2.0.21 compiler. Full Gradle/JUnit suite was not run.

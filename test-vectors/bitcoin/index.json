@@ -1,0 +1,16 @@
+{
+  "network": "Bitcoin mainnet",
+  "heightStart": 836640,
+  "heightEnd": 838662,
+  "headerCount": 2023,
+  "difficultyBoundaryHeights": [
+    836640,
+    838656
+  ],
+  "source": "mempool.space public API /api/blocks/{height}; raw 80-byte header reconstructed from API version/prevhash/merkle_root/timestamp/bits/nonce and double-SHA-256 checked against each returned block ID. Last two headers used /api/block-height/{height} + /api/block/{hash}.",
+  "retrievedUtc": "2026-12-08",
+  "checkpointHeight": 836640,
+  "checkpointHash": "0000000000000000000039728b715f07b8bfddb8f3fdce8b8481c28834e07b4b",
+  "tipHeight": 838662,
+  "confirmationDepth": 6
+}

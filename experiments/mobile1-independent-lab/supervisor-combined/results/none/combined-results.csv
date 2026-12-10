@@ -1,0 +1,5 @@
+technique_id,checks,accepted,rejected,proof_operations,bytes_sent_mock,bytes_received_mock,cpu_time_nanos,wall_time_nanos,peak_heap_bytes,staleness_ms,outcome_digest,exact_outcome_equality,freshness_within_limit
+existing+plain,4,4,0,4048,546,712548,,440696451,88138232,900000,d7c83e08078e620e77441723fe98678b146eb0ad395d4f16803d87c9a731cf46,true,true
+buffer-reuse+gzip-sequential,4,4,0,2023,546,374714,,139788330,97210064,900000,d7c83e08078e620e77441723fe98678b146eb0ad395d4f16803d87c9a731cf46,true,true
+buffer-reuse+parallel-transport,4,4,0,2023,546,712548,,74117191,97024304,900000,d7c83e08078e620e77441723fe98678b146eb0ad395d4f16803d87c9a731cf46,true,true
+parallel-proof+gzip,4,4,0,2023,546,374714,,63728258,93695688,900000,d7c83e08078e620e77441723fe98678b146eb0ad395d4f16803d87c9a731cf46,true,true
