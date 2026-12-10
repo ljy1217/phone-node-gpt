@@ -31,17 +31,17 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         val ethereumStore: EthereumCheckpointStore? = null,
     )
 
-    override fun onStopped() {
-        mobileRunControl?.cancel("WORK_CANCELLED")
-        activeTask?.cancel(true)
-        super.onStopped()
-    }
-
+    @OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        // CoroutineWorker cancels this coroutine on stop; also cancel the blocking task.
-        coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion {
-            activeTask?.cancel(true)
-            mobileRunControl?.cancel("WORK_CANCELLED")
+        // Run the handler as cancellation begins, not only after blocking I/O
+        // returns. This disconnects the active HttpURLConnection immediately.
+        coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion(
+            onCancelling = true, invokeImmediately = true
+        ) { cause ->
+            if (cause != null) {
+                activeTask?.cancel(true)
+                mobileRunControl?.cancel("WORK_CANCELLED")
+            }
         }
         // Telemetry persistence failure must not cause a verifier to skip its proof workload.
         measurementStart = runCatching { MeasurementJournal(applicationContext).start(applicationContext) }.getOrNull()
