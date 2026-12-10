@@ -197,7 +197,25 @@ class NodeStartFlowTest {
             val old = anchorProfile.current
             val periodContext = java.nio.ByteBuffer.allocate(8).putLong(period).array()
             val candidate = ChainCheckpoint(old.chain, "15818819", "33".repeat(32), periodContext)
-            val update = core.VerifiedCheckpointUpdate.issue(old.chain, old, candidate, "44".repeat(32))
+            val plugin = object : ChainPlugin {
+                override val descriptor = ethereum.EthereumMobilePlugin().descriptor
+                override fun requests(anchor: TrustAnchor, current: ChainCheckpoint, sources: List<SourceDescriptor>) =
+                    sources.map { EvidenceRequest(old.chain, it.identity.sourceId, "test-proof", 100) }
+                override fun assess(anchor: TrustAnchor, current: ChainCheckpoint, responses: List<EvidenceResponse>, control: RunControl) =
+                    PluginAssessment(core.ResultStatus.VERIFIED, candidate, "44".repeat(32))
+            }
+            val transport = object : EvidenceTransport {
+                override fun exchange(source: SourceDescriptor, request: EvidenceRequest, control: RunControl): EvidenceResponse {
+                    control.reserveAttempt(0)
+                    control.recordReceived(1)
+                    return EvidenceResponse(request.chain, request.sourceId, 200, byteArrayOf(1), 1, 0, 1)
+                }
+            }
+            val proof = core.MobileVerifier(mapOf(old.chain to plugin), transport).verify(
+                core.MobileVerificationRequest(anchorProfile.anchor, old, anchorProfile.sources, anchorProfile.budget)
+            )
+            assertEquals(core.ResultStatus.VERIFIED, proof.status)
+            val update = requireNotNull(proof.candidateUpdate)
             val advanced = store.advance(anchorProfile.profileId, update,
                 ethereum.EthereumMobilePlugin().descriptor.checkpointComparator)
             assertEquals(candidate, advanced.current)
