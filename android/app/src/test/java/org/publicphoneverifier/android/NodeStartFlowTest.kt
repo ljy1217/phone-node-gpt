@@ -1,6 +1,7 @@
 package org.publicphoneverifier.android
 
 import android.content.Context
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -29,7 +30,10 @@ import org.junit.runner.RunWith
 import org.json.JSONObject
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 class NodeStartFlowTest {
@@ -141,6 +145,7 @@ class NodeStartFlowTest {
             try {
                 val activityController = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
                 val activity = activityController.get()
+                awaitText(activityController, "출처 운영자 그룹이 신뢰 registry에 등록되지 않았습니다")
                 val views = allViews(activity.window.decorView)
                 val start = views.filterIsInstance<Button>().single { it.text.toString() == "노드 시작" }
                 val explanation = views.filterIsInstance<TextView>().first { it.text.toString().contains("시작 불가:") }
@@ -242,6 +247,7 @@ class NodeStartFlowTest {
             try {
                 val activityController = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
                 val activity = activityController.get()
+                awaitText(activityController, "정책 사전검사 통과")
                 val views = allViews(activity.window.decorView)
                 val start = views.filterIsInstance<Button>().single { it.text.toString() == "노드 시작" }
                 val summary = views.filterIsInstance<TextView>().first { it.text.toString().contains("정책 사전검사 통과") }
@@ -344,9 +350,10 @@ class NodeStartFlowTest {
             MobileRuntimeBindings.install(registry())
             try {
                 val activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                awaitText(activity, "test-chain (현재 선택 프로필과 다름)", "현재 실행 결과 없음")
                 val text = allViews(activity.get().window.decorView).filterIsInstance<TextView>().mapNotNull { it.text?.toString() }
                 assertTrue(text.any { it.contains("test-chain (현재 선택 프로필과 다름)") })
-                assertTrue(text.any { it.contains("현재 선택 프로필의 검증 결과 없음") })
+                assertTrue(text.any { it.contains("현재 실행 결과 없음") })
                 assertTrue(text.any { it.contains("선택 프로필 상태 없음") })
                 assertFalse(text.any { it.contains("검증 상태   VERIFIED") })
                 assertTrue(text.any { it.contains("other-chain/other-network · position=1 · root=other-block") })
@@ -374,6 +381,7 @@ class NodeStartFlowTest {
                 val activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
                 allViews(activity.get().window.decorView).filterIsInstance<Button>()
                     .single { it.text.toString() == "노드 시작" }.performClick()
+                awaitText(activity, "현재 실행 결과 없음")
                 assertFalse(prefs.contains("lastResultProfileId"))
                 assertFalse(prefs.contains("lastConfirmedHeight"))
                 assertFalse(prefs.contains("lastConfirmedHash"))
@@ -387,6 +395,147 @@ class NodeStartFlowTest {
                 prefs.edit().clear().commit()
             }
         }
+    }
+
+    @Test fun activityRecreationRestoresTheSameRunningExecutionState() {
+        withStore { store ->
+            val context = RuntimeEnvironment.getApplication()
+            val prefs = context.getSharedPreferences("node_status_v1", Context.MODE_PRIVATE)
+            prefs.edit().clear().commit()
+            store.put(profile(), explicitTrustConfirmation = true)
+            val generation = VerificationRunState.newGeneration()
+            val execution = VerificationRunState.newExecutionId()
+            val verifiedCheckpoint = ChainCheckpoint(chain, "11", "block-11")
+            VerificationRunState.prepare(prefs, generation)
+            assertTrue(VerificationRunState.begin(prefs, generation, execution, profileId()))
+            MobileRuntimeBindings.install(registry())
+            var first: org.robolectric.android.controller.ActivityController<StatusActivity>? = null
+            var second: org.robolectric.android.controller.ActivityController<StatusActivity>? = null
+            try {
+                first = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                awaitStatus(first, "실행 중", execution.take(8))
+                assertTrue(VerificationRunState.finish(
+                    prefs, generation, execution, profileId(), "VERIFIED", "proof accepted", "VERIFIED", "ACCEPTED",
+                    12, verifiedCheckpoint
+                ))
+                first.get().onResume()
+                awaitStatus(first, "검증 완료", "판정 결과   VERIFIED")
+                first.pause().stop().destroy()
+
+                second = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                awaitStatus(second, "검증 완료", "판정 결과   VERIFIED")
+                val text = allViews(second.get().window.decorView).filterIsInstance<TextView>()
+                    .mapNotNull { it.text?.toString() }.joinToString("\n")
+                assertTrue(text.contains("test-chain/test-network"))
+                assertTrue(text.contains("최근 확정 높이   11"))
+                assertTrue(text.contains("최근 확정 해시   block-11"))
+            } finally {
+                first?.let { runCatching { it.pause().stop().destroy() } }
+                second?.let { runCatching { it.pause().stop().destroy() } }
+                MobileRuntimeBindings.install(MobileProviderRegistry())
+                prefs.edit().clear().commit()
+            }
+        }
+    }
+
+    @Test fun activityRecreationKeepsPendingPreflightVisibleAndCancellable() {
+        withStore { store ->
+            val context = RuntimeEnvironment.getApplication()
+            val prefs = context.getSharedPreferences("node_status_v1", Context.MODE_PRIVATE)
+            prefs.edit().clear().commit()
+            store.put(profile(), explicitTrustConfirmation = true)
+            VerificationRunState.prepare(prefs, VerificationRunState.newGeneration())
+            MobileRuntimeBindings.install(registry())
+            var activity: org.robolectric.android.controller.ActivityController<StatusActivity>? = null
+            try {
+                activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                awaitStatus(activity, "프로필 사전검사 중", "현재 실행 결과 없음")
+                assertTrue("recreated screen should allow cancelling preflight", allViews(
+                    activity.get().window.decorView
+                ).filterIsInstance<Button>().single { it.text.toString() == "모바일 검증 중지" }.isEnabled)
+                activity.pause().stop().destroy()
+                activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                awaitStatus(activity, "프로필 사전검사 중")
+                assertTrue("pending preflight should remain cancellable after recreation", allViews(
+                    activity.get().window.decorView
+                ).filterIsInstance<Button>().single { it.text.toString() == "모바일 검증 중지" }.isEnabled)
+            } finally {
+                activity?.let { runCatching { it.pause().stop().destroy() } }
+                MobileRuntimeBindings.install(MobileProviderRegistry())
+                prefs.edit().clear().commit()
+            }
+        }
+    }
+
+    @Test fun startClickDoesNotWaitForSlowProfilePreflightOnTheMainThread() {
+        withStore { store ->
+            val context = RuntimeEnvironment.getApplication()
+            val prefs = context.getSharedPreferences("node_status_v1", Context.MODE_PRIVATE)
+            prefs.edit().clear().commit()
+            store.put(profile(), explicitTrustConfirmation = true)
+            val entered = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val slowPlugin = object : ChainPlugin {
+                override val descriptor = ChainDescriptor(chain, CheckpointComparator { _, _ ->
+                    entered.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                    CheckpointOrder.EQUAL
+                }, SourcePolicy(minSuccessfulSources = 1))
+                override fun requests(anchor: TrustAnchor, current: ChainCheckpoint, sources: List<SourceDescriptor>) = emptyList<EvidenceRequest>()
+                override fun assess(anchor: TrustAnchor, current: ChainCheckpoint, responses: List<EvidenceResponse>, control: RunControl) =
+                    PluginAssessment(core.ResultStatus.UNAVAILABLE)
+            }
+            MobileRuntimeBindings.install(MobileProviderRegistry(listOf(slowPlugin), transport()))
+            var activity: org.robolectric.android.controller.ActivityController<StatusActivity>? = null
+            try {
+                activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                assertTrue("background preflight did not start", entered.await(2, TimeUnit.SECONDS))
+                val start = allViews(activity.get().window.decorView).filterIsInstance<Button>()
+                    .single { it.text.toString() == "노드 시작" }
+                start.isEnabled = true
+                start.performClick()
+                assertEquals("STARTING", VerificationRunState.snapshot(prefs).status)
+                val generation = VerificationRunState.snapshot(prefs).generation!!
+                VerificationRunState.requestCancel(prefs, generation)
+            } finally {
+                release.countDown()
+                activity?.let { runCatching { it.pause().stop().destroy() } }
+                MobileRuntimeBindings.install(MobileProviderRegistry())
+                prefs.edit().clear().commit()
+            }
+        }
+    }
+
+    private fun awaitStatus(
+        controller: org.robolectric.android.controller.ActivityController<StatusActivity>,
+        vararg expected: String
+    ) {
+        val deadline = System.currentTimeMillis() + 5_000
+        var text = ""
+        while (System.currentTimeMillis() < deadline) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            text = allViews(controller.get().window.decorView).filterIsInstance<TextView>()
+                .mapNotNull { it.text?.toString() }.joinToString("\n")
+            if (expected.all(text::contains)) return
+            Thread.sleep(10)
+        }
+        assertTrue("screen did not render expected state $expected; got $text", expected.all(text::contains))
+    }
+
+    private fun awaitText(
+        controller: org.robolectric.android.controller.ActivityController<StatusActivity>,
+        vararg expected: String
+    ) {
+        val deadline = System.currentTimeMillis() + 5_000
+        var text = ""
+        while (System.currentTimeMillis() < deadline) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            text = allViews(controller.get().window.decorView).filterIsInstance<TextView>()
+                .mapNotNull { it.text?.toString() }.joinToString("\n")
+            if (expected.all(text::contains)) return
+            Thread.sleep(10)
+        }
+        assertTrue("screen did not render expected text $expected; got $text", expected.all(text::contains))
     }
 
     @Test fun profileReplacementCannotRollBackStoredCheckpoint() {

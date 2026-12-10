@@ -8,6 +8,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
@@ -25,6 +27,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.WorkInfo
 import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
@@ -60,6 +63,13 @@ class StatusActivity : Activity() {
     private val documentExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "mobile1-document-import").apply { isDaemon = true }
     }
+    private val screenExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "mobile1-status-state").apply { isDaemon = true }
+    }
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var workInfos: List<WorkInfo> = emptyList()
+    @Volatile private var startPending = false
+    private var refreshSequence = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,6 +111,7 @@ class StatusActivity : Activity() {
         content.addView(chainInfo, lp())
         startNodeButton = Button(this).apply {
             text = "노드 시작"
+            isEnabled = false
             setTextColor(Color.WHITE)
             backgroundTintList = ColorStateList.valueOf(Color.rgb(102, 56, 190))
             setOnClickListener { startMobileNode() }
@@ -108,6 +119,7 @@ class StatusActivity : Activity() {
         content.addView(startNodeButton, lp())
         stopNodeButton = Button(this).apply {
             text = "모바일 검증 중지"
+            isEnabled = false
             backgroundTintList = ColorStateList.valueOf(Color.rgb(232, 228, 240))
             setTextColor(Color.rgb(54, 45, 70))
             setOnClickListener { stopMobileNode() }
@@ -217,6 +229,23 @@ class StatusActivity : Activity() {
         setContentView(scroll)
         WindowInsetPolicy.install(scroll)
         updateChainPanel(choice)
+        WorkManager.getInstance(applicationContext)
+            .getWorkInfosForUniqueWorkLiveData(MOBILE_WORK_NAME)
+            .observe(this) { infos ->
+                workInfos = infos.orEmpty()
+                val prefs = getSharedPreferences("node_status_v1", MODE_PRIVATE)
+                val run = VerificationRunState.snapshot(prefs)
+                val currentWork = run.generation?.let { generation ->
+                    workInfos.firstOrNull { it.inputData.getString(VerificationRunState.INPUT_GENERATION) == generation }
+                }
+                if (run.generation != null && currentWork?.state == WorkInfo.State.CANCELLED &&
+                    run.cancelState == "CANCEL_REQUESTED") {
+                    VerificationRunState.completeCancellation(prefs, run.generation, reason = "WORK_CANCELLED")
+                } else if (run.generation != null && currentWork?.state == WorkInfo.State.FAILED) {
+                    VerificationRunState.failFromWorkManager(prefs, run.generation, "WORKMANAGER_FAILED")
+                }
+                refresh()
+            }
         refresh()
     }
 
@@ -224,6 +253,8 @@ class StatusActivity : Activity() {
 
     override fun onDestroy() {
         documentExecutor.shutdownNow()
+        refreshSequence++
+        screenExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -251,6 +282,7 @@ class StatusActivity : Activity() {
             .setPositiveButton("확인하고 실행 프로필 저장") { _, _ -> runCatching {
                 NodeProfileStore(this).put(profile.copy(trustConfirmed = true), explicitTrustConfirmation = true)
                 NodePreferences.saveChain(this, ChainChoice.ETHEREUM)
+                cancelMobileWork()
             }.onSuccess { toast("이더리움 프로필을 공통 검증 엔진에 등록했습니다"); refresh() }
                 .onFailure { toast(it.message ?: "프로필 저장 실패") } }
             .show()
@@ -324,25 +356,62 @@ class StatusActivity : Activity() {
         chainInfo.text = "선택 체인: ${choice.label}"
     }
 
+    private data class ScreenSnapshot(
+        val startEnabled: Boolean,
+        val stopEnabled: Boolean,
+        val chainInfo: String,
+        val statusText: String
+    )
+
     private fun refresh() {
+        if (!::status.isInitialized || isFinishing || isDestroyed) return
+        val sequence = ++refreshSequence
+        screenExecutor.execute {
+            val snapshot = runCatching { buildScreenSnapshot() }.getOrElse { error ->
+                ScreenSnapshot(false, false, "상태를 불러올 수 없습니다", "상태 확인 실패 · ${error.javaClass.simpleName}")
+            }
+            mainHandler.post {
+                if (isFinishing || isDestroyed || sequence != refreshSequence) return@post
+                startNodeButton.isEnabled = snapshot.startEnabled
+                stopNodeButton.isEnabled = snapshot.stopEnabled
+                chainInfo.text = snapshot.chainInfo
+                status.text = snapshot.statusText
+            }
+        }
+    }
+
+    /** File reads, preflight, and daily journal aggregation stay off the UI thread. */
+    private fun buildScreenSnapshot(): ScreenSnapshot {
         val p = getSharedPreferences("node_status_v1", MODE_PRIVATE)
         val time = p.getLong("lastAt", 0L).takeIf { it > 0 }?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.KOREA).format(Date(it)) } ?: "기록 없음"
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
         val count = if (p.getString("countDay", null) == today) p.getInt("count", 0) else 0
         val activeChain = NodePreferences.chain(this)
         val runtime = MobileRuntimeBindings.current(applicationContext)
-        val profiles = NodeProfileStore(this)
+        val profiles = NodeProfileStore(applicationContext)
         val selectedProfile = runCatching { profiles.selected() }.getOrNull()
         val preflight = MobileNodeController(profiles, runtime).preflight(selectedProfile?.profileId)
         val selectedAvailable = selectedProfile != null && preflight == null
+        val run = VerificationRunState.snapshot(p)
         val resultProfileId = p.getString("lastResultProfileId", "").orEmpty()
-        val resultProfile = resultProfileId.takeIf { it.isNotBlank() }?.let { runCatching { profiles.get(it) }.getOrNull() }
-        val resultMatchesSelection = selectedProfile != null && selectedProfile.profileId == resultProfileId
-        val runtimeProfileId = p.getString("mobileRuntimeProfileId", "").orEmpty()
-        val runtimeMatchesSelection = selectedProfile != null && selectedProfile.profileId == runtimeProfileId
-        startNodeButton.isEnabled = selectedAvailable
-        stopNodeButton.isEnabled = selectedProfile != null
-        chainInfo.text = when {
+        val resultProfile = resultProfileId.takeIf { it.isNotBlank() && it != selectedProfile?.profileId }
+            ?.let { runCatching { profiles.get(it) }.getOrNull() }
+        val resultMatchesSelection = selectedProfile != null && selectedProfile.profileId == resultProfileId &&
+            p.getString("mobileResultGeneration", null) == run.generation &&
+            !p.getString("mobileResultExecutionId", "").isNullOrBlank() &&
+            run.status in setOf("VERIFIED", "MISMATCH", "UNAVAILABLE", "FAILED")
+        val runtimeMatchesSelection = selectedProfile != null && selectedProfile.profileId == run.profileId &&
+            run.generation != null
+        val currentWork = run.generation?.let { generation ->
+            workInfos.firstOrNull { it.inputData.getString(VerificationRunState.INPUT_GENERATION) == generation }
+        }
+        val workActive = currentWork?.state in setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED)
+        val runActive = run.status in setOf("STARTING", "QUEUED", "OS_DEFERRED", "RUNNING")
+        val startEnabled = selectedAvailable && !startPending && !workActive && !runActive && run.cancelState != "CANCEL_REQUESTED"
+        // STARTING includes the asynchronous preflight window, which can outlive
+        // an Activity recreation before WorkManager has created a WorkInfo.
+        val stopEnabled = selectedProfile != null && (workActive || startPending || runActive || run.cancelState == "CANCEL_REQUESTED")
+        val chainText = when {
             selectedAvailable -> "선택된 모바일 프로필: ${selectedProfile!!.chain.chainId}/${selectedProfile!!.chain.networkId}\n정책 사전검사 통과\n실행 예약은 네트워크·배터리 상태에 따라 OS가 지연할 수 있습니다.\n화면 꺼짐 중 실행은 보장되지 않습니다."
             selectedProfile != null -> "선택된 모바일 프로필: ${selectedProfile.chain.chainId}/${selectedProfile.chain.networkId}\n시작 불가: ${preflight?.let(::readinessMessage) ?: "사전 확인 필요"}"
             else -> "시작 불가: ${preflight?.let(::readinessMessage) ?: "사용자가 확인한 모바일 프로필이 없습니다"}"
@@ -354,23 +423,41 @@ class StatusActivity : Activity() {
             ChainChoice.ETHEREUM -> runCatching { EthereumCheckpointStore(this).existingOrNull()?.let { "period=${it.period} slot=${it.slot} root=${it.root}" } ?: "설정 전" }.getOrDefault("설정 전")
             ChainChoice.SOLANA_COMPAT -> "Alpenglow 체크포인트 미지원"
         }
-        val confirmedHeight = p.getLong("lastConfirmedHeight", -1L).takeIf { it >= 0 }?.toString() ?: "실제 확인 기록 없음"
-        val confirmedHash = p.getString("lastConfirmedHash", "기록 없음")
+        val confirmedHeight = if (resultMatchesSelection) p.getLong("lastConfirmedHeight", -1L).takeIf { it >= 0 }?.toString() ?: "실제 확인 기록 없음" else "현재 실행 결과 없음"
+        val confirmedHash = if (resultMatchesSelection) p.getString("lastConfirmedHash", "기록 없음") else "현재 실행 결과 없음"
         val daily = MeasurementJournal(this).daily()
-        status.text = listOf(
-            "검증 상태   ${if (runtimeMatchesSelection) p.getString("mobileRuntimeStatus", "시작 전") else "선택 프로필 상태 없음"}",
-            "판정 결과   ${if (resultMatchesSelection) p.getString("proofStatus", "기록 없음") else "현재 선택 프로필의 검증 결과 없음"} · 출처 ${if (resultMatchesSelection) p.getString("sourcePolicyStatus", "기록 없음") else "기록 미연결"}",
+        val runStatusLabel = when {
+            run.cancelState == "CANCEL_REQUESTED" -> "취소 요청 · Worker 종료 확인 중"
+            run.cancelState == "CANCELLED" -> "예약 취소 완료${if (run.status in setOf("VERIFIED", "MISMATCH", "UNAVAILABLE")) " · 마지막 검증 ${run.status}" else ""}"
+            currentWork?.state == WorkInfo.State.RUNNING || run.status == "RUNNING" -> "실행 중"
+            run.status == "VERIFIED" -> "검증 완료"
+            run.status == "MISMATCH" -> "증거 불일치"
+            run.status == "UNAVAILABLE" -> "검증 미완료"
+            run.status == "FAILED" -> "작업 실패"
+            run.status == "STARTING" -> "프로필 사전검사 중"
+            currentWork?.state == WorkInfo.State.ENQUEUED || currentWork?.state == WorkInfo.State.BLOCKED ->
+                if (run.status == "OS_DEFERRED") "OS 대기" else "실행 예약됨"
+            currentWork?.state == WorkInfo.State.FAILED -> "실행 실패"
+            runtimeMatchesSelection -> run.status
+            else -> "시작 전"
+        }
+        val currentResult = resultMatchesSelection && run.status !in setOf("RUNNING", "STARTING", "QUEUED", "OS_DEFERRED", "CANCELLED")
+        val statusText = listOf(
+            "작업 상태   ${if (runtimeMatchesSelection || workActive || startPending || runActive || run.cancelState == "CANCEL_REQUESTED") runStatusLabel else "선택 프로필 상태 없음"}",
+            "실행 ID   ${if (runtimeMatchesSelection) run.executionId?.take(8) ?: "예약 대기" else "없음"}",
+            "판정 결과   ${if (currentResult) p.getString("proofStatus", "기록 없음") else "현재 실행 결과 없음"} · 출처 ${if (currentResult) p.getString("sourcePolicyStatus", "기록 없음") else "기록 미연결"}",
             "결과 체인   ${if (resultMatchesSelection) selectedProfile!!.chain.chainId else resultProfile?.chain?.chainId?.let { "$it (현재 선택 프로필과 다름)" } ?: "선택 프로필 결과 없음"}",
-            "최근 확정 높이   ${if (resultMatchesSelection) confirmedHeight else "현재 선택 프로필 결과 아님"}",
-            "최근 확정 해시   ${if (resultMatchesSelection) confirmedHash else "현재 선택 프로필 결과 아님"}",
+            "최근 확정 높이   $confirmedHeight",
+            "최근 확정 해시   $confirmedHash",
             "신뢰 시작점   $trustCheckpoint",
             "마지막 실행   $time",
             "오늘 작업   전체 ${daily.runs}회 · 검증 완료 ${daily.verifiedRuns}회 · 수신 ${daily.knownBytes}바이트 · 바이트 미확인 ${daily.runsWithoutByteCount}회",
             "앱 추가 배터리 사용량   ${daily.additionalBatteryUseLabel}",
             "작업 전후 관측 잔량 변화 합   ${daily.observedBatteryLevelDeltaPercent}% (앱 소비량 아님)",
             "기기 키   ${p.getString("keyKind", "미생성")}",
-            "상태 설명   ${if (runtimeMatchesSelection) p.getString("mobileReason", "실행 기록 없음") else "다른 프로필 실행 기록"}"
+            "상태 설명   ${if (runtimeMatchesSelection) run.reason.ifBlank { "실행 기록 없음" } else "다른 프로필 실행 기록"}"
         ).joinToString("\n\n")
+        return ScreenSnapshot(startEnabled, stopEnabled, chainText, statusText)
     }
 
     private fun readinessMessage(status: MobileNodeStatus): String = when (status.reason.substringBefore(':')) {
@@ -390,54 +477,90 @@ class StatusActivity : Activity() {
     }
 
     private fun startMobileNode() {
-        val profiles = NodeProfileStore(this)
-        val selected = runCatching { profiles.selected() }.getOrNull()
+        if (startPending) return
+        startPending = true
         val statusPrefs = getSharedPreferences("node_status_v1", MODE_PRIVATE)
-        invalidatePreviousVerificationResult(statusPrefs)
-        val decision = MobileNodeController(profiles, MobileRuntimeBindings.current(applicationContext)).start(
-            selected?.profileId, MobileRuntimeReadinessProbe.current(this), ::enqueueMobileWork
-        )
-        statusPrefs.edit()
-            .putString("mobileRuntimeStatus", decision.state.name)
-            .putString("mobileReason", decision.reason)
-            .putString("proofStatus", "NOT_RUN")
-            .putString("sourcePolicyStatus", "NOT_RUN")
-            .putString("chain", selected?.chain?.chainId ?: "")
-            .putString("mobileRuntimeProfileId", selected?.profileId ?: "")
-            .putLong("lastAt", System.currentTimeMillis()).apply()
+        val generation = VerificationRunState.newGeneration()
+        VerificationRunState.prepare(statusPrefs, generation)
         refresh()
+        screenExecutor.execute {
+            val context = applicationContext
+            val enqueued = java.util.concurrent.atomic.AtomicBoolean(false)
+            val startResult = runCatching {
+                val profiles = NodeProfileStore(context)
+                val selected = runCatching { profiles.selected() }.getOrNull()
+                val decision = MobileNodeController(profiles, MobileRuntimeBindings.current(context)).start(
+                    selected?.profileId,
+                    MobileRuntimeReadinessProbe.current(context)
+                ) { profileId ->
+                    if (VerificationRunState.cancellationRequested(statusPrefs, generation)) false
+                    else enqueueMobileWork(profileId, generation).also { enqueued.set(it) }
+                }
+                selected?.profileId to decision
+            }.getOrElse { error ->
+                null to MobileNodeStatus(MobileNodeState.UNAVAILABLE, "PREFLIGHT_FAILED:${error.javaClass.simpleName}")
+            }
+            if (VerificationRunState.cancellationRequested(statusPrefs, generation)) {
+                if (!enqueued.get()) VerificationRunState.completeCancellation(
+                    statusPrefs, generation, reason = "CANCELLED_BEFORE_WORK_QUEUED"
+                ) else WorkManager.getInstance(context).cancelUniqueWork(MOBILE_WORK_NAME)
+            } else {
+                VerificationRunState.setPreflight(
+                    statusPrefs, generation, startResult.first, startResult.second.state.name, startResult.second.reason
+                )
+            }
+            mainHandler.post {
+                if (!isFinishing && !isDestroyed &&
+                    VerificationRunState.isCurrent(statusPrefs, generation)) {
+                    startPending = false
+                    refresh()
+                }
+            }
+        }
     }
 
     private fun legacyMobileWorkName(profileId: String) = "mobile-runtime-" + core.sha256(profileId).take(24)
 
-    private fun enqueueMobileWork(profileId: String): Boolean = runCatching {
-        val manager = WorkManager.getInstance(this)
+    private fun enqueueMobileWork(profileId: String, generation: String): Boolean = runCatching {
+        val context = applicationContext
+        if (VerificationRunState.cancellationRequested(
+                getSharedPreferences("node_status_v1", MODE_PRIVATE), generation
+            )) return false
+        val manager = WorkManager.getInstance(context)
         // Migrate/cancel every per-profile schedule from earlier releases. The
         // single stable name below makes the profile selection mutually exclusive.
-        runCatching { NodeProfileStore(this).all().forEach { manager.cancelUniqueWork(legacyMobileWorkName(it.profileId)) } }
+        runCatching { NodeProfileStore(context).all().forEach { manager.cancelUniqueWork(legacyMobileWorkName(it.profileId)) } }
         manager.cancelUniqueWork(legacyMobileWorkName(profileId))
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
             .setRequiresBatteryNotLow(true).build()
         val request = PeriodicWorkRequestBuilder<NodeWorker>(15, TimeUnit.MINUTES)
             .setConstraints(constraints)
-            .setInputData(workDataOf(NodeWorker.INPUT_PROFILE_ID to profileId)).build()
+            .setInputData(workDataOf(
+                NodeWorker.INPUT_PROFILE_ID to profileId,
+                VerificationRunState.INPUT_GENERATION to generation
+            )).build()
         manager.enqueueUniquePeriodicWork(MOBILE_WORK_NAME, ExistingPeriodicWorkPolicy.REPLACE, request)
+        if (VerificationRunState.cancellationRequested(
+                getSharedPreferences("node_status_v1", MODE_PRIVATE), generation
+            )) {
+            manager.cancelUniqueWork(MOBILE_WORK_NAME)
+            return false
+        }
         true
     }.getOrDefault(false)
 
     private fun cancelMobileWork() {
-        val manager = WorkManager.getInstance(this)
+        val prefs = getSharedPreferences("node_status_v1", MODE_PRIVATE)
+        VerificationRunState.snapshot(prefs).generation?.let { VerificationRunState.requestCancel(prefs, it) }
+        val manager = WorkManager.getInstance(applicationContext)
         manager.cancelUniqueWork(MOBILE_WORK_NAME)
-        runCatching { NodeProfileStore(this).all().forEach { manager.cancelUniqueWork(legacyMobileWorkName(it.profileId)) } }
+        runCatching { NodeProfileStore(applicationContext).all().forEach { manager.cancelUniqueWork(legacyMobileWorkName(it.profileId)) } }
     }
 
     private fun stopMobileNode() {
+        val prefs = getSharedPreferences("node_status_v1", MODE_PRIVATE)
+        VerificationRunState.snapshot(prefs).generation?.let { VerificationRunState.requestCancel(prefs, it) }
         cancelMobileWork()
-        getSharedPreferences("node_status_v1", MODE_PRIVATE).edit()
-            .putString("mobileRuntimeStatus", "UNAVAILABLE")
-            .putString("mobileReason", "USER_STOP_REQUESTED")
-            .putString("proofStatus", "NOT_RUN")
-            .putString("sourcePolicyStatus", "NOT_RUN").apply()
         refresh()
     }
 

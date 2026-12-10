@@ -23,6 +23,9 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
     @Volatile private var measurementStart: MeasurementJournal.Start? = null
     @Volatile private var mobileRunControl: core.RunControl? = null
     @Volatile private var activeProfileId: String? = null
+    @Volatile private var activeRunGeneration: String? = null
+    @Volatile private var activeExecutionId: String? = null
+    @Volatile private var profileRunStateFinished: Boolean = false
     @Volatile private var profileRunLease: ProfileRunGate.Lease? = null
     private val cancellationRequested = java.util.concurrent.atomic.AtomicBoolean(false)
     private data class LiveOutcome(
@@ -35,6 +38,21 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
     @OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         cancellationRequested.set(false)
+        val profileIdInput = inputData.getString(INPUT_PROFILE_ID)
+        val generationInput = inputData.getString(VerificationRunState.INPUT_GENERATION)
+        val prefs = applicationContext.getSharedPreferences("node_status_v1", Context.MODE_PRIVATE)
+        if (profileIdInput != null) {
+            // Old scheduled work without a generation is stale. It must not race
+            // with the current UI run or publish an unowned result.
+            val generation = generationInput ?: return@withContext Result.failure()
+            val executionId = VerificationRunState.newExecutionId()
+            if (!VerificationRunState.begin(prefs, generation, executionId, profileIdInput))
+                return@withContext Result.success()
+            activeRunGeneration = generation
+            activeExecutionId = executionId
+            activeProfileId = profileIdInput
+            profileRunStateFinished = false
+        }
         // Run the handler as cancellation begins, not only after blocking I/O
         // returns. This disconnects the active HttpURLConnection immediately.
         coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion(
@@ -49,15 +67,15 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         // Telemetry persistence failure must not cause a verifier to skip its proof workload.
         measurementStart = runCatching { MeasurementJournal(applicationContext).start(applicationContext) }.getOrNull()
         try {
-        val prefs = applicationContext.getSharedPreferences("node_status_v1", Context.MODE_PRIVATE)
-        invalidatePreviousVerificationResult(prefs)
-        inputData.getString(INPUT_PROFILE_ID)?.let { profileId ->
+        profileIdInput?.let { profileId ->
             return@withContext try {
                 runMobileRuntime(profileId, prefs)
             } catch (t: Throwable) {
                 mobileRunControl?.cancel("WORKER_RUNTIME_EXCEPTION")
                 mobileRunControl = null
-                finishMobileRuntime(prefs, "UNAVAILABLE", "WORKER_RUNTIME_EXCEPTION:${t.javaClass.simpleName}", null, null)
+                if (cancellationRequested.get() || isStopped || t is kotlinx.coroutines.CancellationException)
+                    finishMobileRuntime(prefs, "CANCELLED", "WORK_CANCELLED", null, null)
+                else finishMobileRuntime(prefs, "UNAVAILABLE", "WORKER_RUNTIME_EXCEPTION:${t.javaClass.simpleName}", null, null)
             }
         }
         val chain = NodePreferences.chain(applicationContext)
@@ -153,19 +171,49 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
             result(prefs, chain, "오류", reason, "확인 불가")
         }
         } finally {
+            if (profileIdInput != null && !profileRunStateFinished &&
+                (cancellationRequested.get() || isStopped || activeRunGeneration?.let {
+                    VerificationRunState.cancellationRequested(prefs, it)
+                } == true)) {
+                activeRunGeneration?.let { generation ->
+                    activeExecutionId?.let { executionId ->
+                        VerificationRunState.requestCancel(prefs, generation)
+                        profileRunStateFinished = VerificationRunState.completeCancellation(
+                            prefs, generation, executionId, "WORK_CANCELLED"
+                        )
+                    }
+                }
+            }
+            if (profileIdInput != null && !profileRunStateFinished && isCurrentProfileRun(prefs)) {
+                profileRunStateFinished = activeRunGeneration?.let { generation ->
+                    activeExecutionId?.let { executionId ->
+                        VerificationRunState.finish(
+                            prefs, generation, executionId, profileIdInput, "UNAVAILABLE",
+                            "WORKER_EXITED_WITHOUT_RESULT", null, null, null, null
+                        )
+                    }
+                } ?: false
+            }
             activeTask?.cancel(true)
             activeExecutor?.shutdownNow()
             activeTask = null
             activeExecutor = null
+            profileRunLease?.close()
+            profileRunLease = null
             // Coroutine cancellation and unexpected exits must leave a durable measurement row too.
             measurementStart?.let { start ->
                 runCatching {
                     MeasurementJournal(applicationContext).append(
-                        applicationContext, start, null, "UNAVAILABLE", "WORKER_EXITED_BEFORE_RESULT"
+                        applicationContext, start, null,
+                        if (profileRunStateFinished && cancellationRequested.get()) "CANCELLED" else "UNAVAILABLE",
+                        if (profileRunStateFinished && cancellationRequested.get()) "WORK_CANCELLED" else "WORKER_EXITED_BEFORE_RESULT"
                     )
                 }
                 measurementStart = null
             }
+            activeRunGeneration = null
+            activeExecutionId = null
+            activeProfileId = null
         }
     }
 
@@ -203,9 +251,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
             return finishMobileRuntime(prefs, "UNAVAILABLE", "LEGACY_RECORD_REQUIRES_MIGRATION", null, null)
         } else null
 
-        prefs.edit().putString("mobileRuntimeStatus", "RUNNING").putString("mobileReason", "WORK_RUNNING")
-            .putString("mobileRuntimeProfileId", profileId).putString("chain", profile.chain.chainId)
-            .putLong("lastAt", System.currentTimeMillis()).apply()
+        prefs.edit().putString("chain", profile.chain.chainId).apply()
         val boundedBudget = profile.budget.copy(
             deadlineMillis = minOf(profile.budget.deadlineMillis, RunPolicy.MAX_RUN_MS.toLong())
         )
@@ -216,8 +262,13 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         val result = try { registry.verify(profile, cancellableControl) }
         catch (t: Throwable) {
             mobileRunControl = null
+            if (cancellationRequested.get() || isStopped || t is kotlinx.coroutines.CancellationException)
+                return finishMobileRuntime(prefs, "CANCELLED", "WORK_CANCELLED", null, null)
             return finishMobileRuntime(prefs, "UNAVAILABLE", "RUNTIME_ERROR:${t.javaClass.simpleName}", null, null)
         } ?: return finishMobileRuntime(prefs, "UNAVAILABLE", "EVIDENCE_TRANSPORT_UNAVAILABLE", null, null).also { mobileRunControl = null }
+        if (cancellationRequested.get() || isStopped)
+            return finishMobileRuntime(prefs, "CANCELLED", "WORK_CANCELLED", result.proofStatus?.name, null, result.receivedBytes)
+        if (!isCurrentProfileRun(prefs)) return Result.success()
         val completionSafety = safeResourceSample(applicationContext)
         val completionStop = when {
             RunPolicy.timeLimitReached(mobileStartedAt, SystemClock.elapsedRealtime()) -> "RUN_LIMIT_5_MINUTES"
@@ -242,6 +293,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
                 return finishMobileRuntime(prefs, "UNAVAILABLE", "FINAL_VERIFIED_WITHOUT_CRYPTO_PROOF_STATUS", result.proofStatus?.name, "REJECTED", result.receivedBytes)
             val record = result.verifiedRecord
                 ?: return finishMobileRuntime(prefs, "UNAVAILABLE", "VERIFIED_RECORD_MISSING", result.proofStatus?.name, "REJECTED", result.receivedBytes)
+            if (!isCurrentProfileRun(prefs)) return Result.success()
             if (record.chain != profile.chain || record.previousCheckpoint != profile.current)
                 return finishMobileRuntime(prefs, "UNAVAILABLE", "VERIFIED_RECORD_CHECKPOINT_MISMATCH", result.proofStatus?.name, "REJECTED", result.receivedBytes)
             val approvedUpdate = result.candidateUpdate
@@ -254,18 +306,23 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
             val keyInfo = runCatching { signer.keyInfo() }.getOrElse {
                 return finishMobileRuntime(prefs, "UNAVAILABLE", "DEVICE_KEY_UNAVAILABLE:${it.message ?: "error"}", result.proofStatus?.name, "REJECTED", result.receivedBytes)
             }
+            if (!isCurrentProfileRun(prefs)) return Result.success()
             val signature = runCatching { signer.signVerified(record) }.getOrElse {
                 return finishMobileRuntime(prefs, "UNAVAILABLE", "VERIFIED_RECORD_SIGN_FAILED", result.proofStatus?.name, "REJECTED", result.receivedBytes)
             }
             val durable = runCatching {
+                if (!isCurrentProfileRun(prefs)) throw kotlinx.coroutines.CancellationException("RUN_SUPERSEDED")
                 recordStore.saveVerified(record, signature, keyInfo.hardware, System.currentTimeMillis(), profile.current, keyInfo)
             }.getOrElse {
+                if (cancellationRequested.get() || isStopped || !isCurrentProfileRun(prefs))
+                    return finishMobileRuntime(prefs, "CANCELLED", "WORK_CANCELLED", result.proofStatus?.name, null, result.receivedBytes)
                 return finishMobileRuntime(prefs, "UNAVAILABLE", "VERIFIED_RECORD_DURABLE_SAVE_FAILED:${it.message ?: "error"}", result.proofStatus?.name, "REJECTED", result.receivedBytes)
             }
             if (durable.status != ResultStatus.VERIFIED.name || durable.signedCanonical.isEmpty())
                 return finishMobileRuntime(prefs, "UNAVAILABLE", "VERIFIED_RECORD_READBACK_INVALID", result.proofStatus?.name, "REJECTED", result.receivedBytes)
             val update = approvedUpdate
             if (update != null) {
+                if (!isCurrentProfileRun(prefs)) return Result.success()
                 runCatching {
                     profiles.advance(profileId, update, plugin.descriptor.checkpointComparator)
                     if (profile.chain == ethereum.EthereumMobilePlugin.CHAIN) {
@@ -301,21 +358,33 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         bytes: Long? = null,
         confirmedCheckpoint: core.ChainCheckpoint? = null
     ): Result {
-        val editor = prefs.edit().putString("mobileRuntimeStatus", state).putString("mobileReason", reason)
-            .putString("mobileRuntimeProfileId", activeProfileId ?: "")
-            .putString("lastResultProfileId", activeProfileId ?: "")
-            .putString("proofStatus", proofStatus ?: "NOT_RUN")
-            .putString("sourcePolicyStatus", sourcePolicyStatus ?: "NOT_RUN")
-            .putLong("lastAt", System.currentTimeMillis())
-            .remove("lastConfirmedHeight").remove("lastConfirmedHash").remove("lastBytesReceived")
-        if (confirmedCheckpoint != null) {
-            confirmedCheckpoint.position.toLongOrNull()?.let { editor.putLong("lastConfirmedHeight", it) }
-            editor.putString("lastConfirmedHash", confirmedCheckpoint.blockId)
+        val generation = activeRunGeneration
+        val executionId = activeExecutionId
+        val profileId = activeProfileId
+        val cancelObserved = state == "CANCELLED" || cancellationRequested.get() || isStopped || generation?.let {
+            VerificationRunState.cancellationRequested(prefs, it)
+        } == true
+        val finalState = if (cancelObserved) "CANCELLED" else state
+        val finalReason = if (cancelObserved) "WORK_CANCELLED" else reason
+        profileRunStateFinished = when {
+            generation == null || executionId == null || profileId == null -> false
+            finalState == "CANCELLED" -> {
+                VerificationRunState.requestCancel(prefs, generation)
+                VerificationRunState.completeCancellation(prefs, generation, executionId, finalReason)
+            }
+            !isCurrentProfileRun(prefs) -> false
+            else -> VerificationRunState.finish(
+                prefs, generation, executionId, profileId, finalState, finalReason, proofStatus,
+                sourcePolicyStatus, bytes, confirmedCheckpoint
+            )
         }
-        if (bytes != null) editor.putLong("lastBytesReceived", bytes)
-        editor.apply()
         measurementStart?.let { start ->
-            runCatching { MeasurementJournal(applicationContext).append(applicationContext, start, bytes, state, reason) }
+            runCatching {
+                MeasurementJournal(applicationContext).append(
+                    applicationContext, start, if (finalState == "CANCELLED") null else bytes,
+                    finalState, finalReason
+                )
+            }
             measurementStart = null
         }
         profileRunLease?.close()
@@ -323,6 +392,14 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         mobileRunControl = null
         activeProfileId = null
         return Result.success()
+    }
+
+    private fun isCurrentProfileRun(prefs: android.content.SharedPreferences): Boolean {
+        val generation = activeRunGeneration ?: return false
+        val executionId = activeExecutionId ?: return false
+        return VerificationRunState.isCurrent(prefs, generation, executionId) &&
+            !VerificationRunState.cancellationRequested(prefs, generation) &&
+            runCatching { NodeProfileStore(applicationContext).selected()?.profileId == activeProfileId }.getOrDefault(false)
     }
 
     private fun checkpointMatches(checkpoint: core.ChainCheckpoint, point: VerifiedRecordCodec.Point): Boolean =
@@ -360,13 +437,13 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
     private fun result(prefs: android.content.SharedPreferences, chain: ChainChoice, status: String, reason: String, key: String,
                        count: Int? = null, confirmed: CheckpointStore.Checkpoint? = null, bytesReceived: Long? = null): Result {
         val cp = if (chain == ChainChoice.BITCOIN) runCatching { CheckpointStore(applicationContext).getOrCreateDefault() }.getOrNull() else null
-        val editor = prefs.edit().putLong("lastAt", System.currentTimeMillis()).putString("chain", chain.label)
-            .putString("legacyStatus", status).putString("legacyReason", reason).putString("keyKind", key)
-            .remove("lastConfirmedHeight").remove("lastConfirmedHash").remove("lastBytesReceived")
-        if (count != null) editor.putString("countDay", LocalDate.now().toString()).putInt("count", count)
-        if (cp != null) editor.putLong("checkpointHeight", cp.height).putString("checkpointHash", cp.hash)
-        if (confirmed != null) editor.putLong("lastConfirmedHeight", confirmed.height).putString("lastConfirmedHash", confirmed.hash)
-        if (bytesReceived != null) editor.putLong("lastBytesReceived", bytesReceived)
+        val editor = prefs.edit().putLong("legacyLastAt", System.currentTimeMillis()).putString("legacyChain", chain.label)
+            .putString("legacyStatus", status).putString("legacyReason", reason).putString("legacyKeyKind", key)
+            .remove("legacyLastConfirmedHeight").remove("legacyLastConfirmedHash").remove("legacyLastBytesReceived")
+        if (count != null) editor.putString("legacyCountDay", LocalDate.now().toString()).putInt("legacyCount", count)
+        if (cp != null) editor.putLong("legacyCheckpointHeight", cp.height).putString("legacyCheckpointHash", cp.hash)
+        if (confirmed != null) editor.putLong("legacyLastConfirmedHeight", confirmed.height).putString("legacyLastConfirmedHash", confirmed.hash)
+        if (bytesReceived != null) editor.putLong("legacyLastBytesReceived", bytesReceived)
         editor.apply()
         measurementStart?.let { start ->
             runCatching { MeasurementJournal(applicationContext).append(applicationContext, start, bytesReceived, status, reason) }

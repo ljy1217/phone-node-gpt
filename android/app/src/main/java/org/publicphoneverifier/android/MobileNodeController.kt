@@ -16,18 +16,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 
-/** Remove result fields from a previous attempt before a new verification is shown. */
-internal fun invalidatePreviousVerificationResult(prefs: android.content.SharedPreferences) {
-    prefs.edit()
-        .remove("lastResultProfileId")
-        .remove("lastConfirmedHeight")
-        .remove("lastConfirmedHash")
-        .remove("lastBytesReceived")
-        .putString("proofStatus", "NOT_RUN")
-        .putString("sourcePolicyStatus", "NOT_RUN")
-        .apply()
-}
-
 internal enum class MobileNodeState { QUEUED, OS_DEFERRED, RUNNING, VERIFIED, MISMATCH, UNAVAILABLE }
 
 internal data class MobileNodeStatus(val state: MobileNodeState, val reason: String, val profileId: String? = null)
