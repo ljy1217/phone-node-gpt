@@ -76,6 +76,44 @@ class VerificationRunStateTest {
         assertEquals("NOT_RUN", prefs.getString("proofStatus", null))
     }
 
+    @Test fun recreatedPreflightCancellationCanSettleWhenSchedulerHasNoActiveWork() {
+        val generation = VerificationRunState.newGeneration()
+        VerificationRunState.prepare(prefs, generation)
+        assertTrue(VerificationRunState.requestCancel(prefs, generation))
+
+        assertFalse(VerificationRunState.completeCancellationIfNoActiveWork(prefs, generation, hasActiveWork = true))
+        assertEquals("STARTING", VerificationRunState.snapshot(prefs).status)
+        assertEquals("CANCEL_REQUESTED", VerificationRunState.snapshot(prefs).cancelState)
+
+        assertTrue(VerificationRunState.completeCancellationIfNoActiveWork(prefs, generation, hasActiveWork = false))
+        assertEquals("CANCELLED", VerificationRunState.snapshot(prefs).status)
+        assertEquals("CANCELLED", VerificationRunState.snapshot(prefs).cancelState)
+        assertEquals("NOT_RUN", prefs.getString("proofStatus", null))
+    }
+
+    @Test fun stalePreflightCannotReplaceWorkScheduledByTheRestartedGeneration() {
+        val oldGeneration = VerificationRunState.newGeneration()
+        VerificationRunState.prepare(prefs, oldGeneration)
+        assertTrue(VerificationRunState.requestCancel(prefs, oldGeneration))
+        assertTrue(VerificationRunState.completeCancellationIfNoActiveWork(prefs, oldGeneration, hasActiveWork = false))
+
+        val restartedGeneration = VerificationRunState.newGeneration()
+        VerificationRunState.prepare(prefs, restartedGeneration)
+        var oldRequestScheduled = false
+        var restartedRequestScheduled = false
+
+        assertFalse(VerificationRunState.enqueueIfCurrentAndNotCancelled(prefs, oldGeneration) {
+            oldRequestScheduled = true
+            true
+        })
+        assertTrue(VerificationRunState.enqueueIfCurrentAndNotCancelled(prefs, restartedGeneration) {
+            restartedRequestScheduled = true
+            true
+        })
+        assertFalse(oldRequestScheduled)
+        assertTrue(restartedRequestScheduled)
+    }
+
     @Test fun oneExecutionCanPublishOnlyOneFinalResult() {
         val generation = VerificationRunState.newGeneration()
         val execution = VerificationRunState.newExecutionId()

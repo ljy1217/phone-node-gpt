@@ -139,6 +139,20 @@ internal object VerificationRunState {
             prefs.getString(KEY_CANCEL_REQUEST_GENERATION, null) == generation
     }
 
+    /**
+     * Serializes the final generation/cancellation check with scheduling. A
+     * stale preflight must not replace newer unique work after a restart.
+     */
+    fun enqueueIfCurrentAndNotCancelled(
+        prefs: SharedPreferences,
+        generation: String,
+        enqueue: () -> Boolean
+    ): Boolean = synchronized(lock) {
+        if (prefs.getString(KEY_GENERATION, null) != generation ||
+            prefs.getString(KEY_CANCEL_REQUEST_GENERATION, null) == generation) return@synchronized false
+        enqueue()
+    }
+
     fun completeCancellation(
         prefs: SharedPreferences,
         generation: String,
@@ -167,6 +181,21 @@ internal object VerificationRunState {
         }
         editor.apply()
         true
+    }
+
+    /**
+     * Settles a cancellation after the scheduler confirms that the unique work
+     * chain has no active item. This also covers a process death during
+     * STARTING, before WorkManager created a WorkInfo for the generation.
+     */
+    fun completeCancellationIfNoActiveWork(
+        prefs: SharedPreferences,
+        generation: String,
+        hasActiveWork: Boolean,
+        reason: String = "WORK_CANCELLED"
+    ): Boolean {
+        if (hasActiveWork) return false
+        return completeCancellation(prefs, generation, reason = reason)
     }
 
     fun failFromWorkManager(prefs: SharedPreferences, generation: String, reason: String): Boolean = synchronized(lock) {

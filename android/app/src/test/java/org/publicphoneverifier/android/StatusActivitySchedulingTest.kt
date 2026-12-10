@@ -18,6 +18,26 @@ class StatusActivitySchedulingTest {
         assertTrue(MobileRuntimeReadiness(connected = true, batteryNotLow = true, unmetered = true).ready)
     }
 
+    @Test fun cancellationWaitsForOlderGenerationWorkInTheSameUniqueChain() {
+        assertTrue(uniqueWorkChainHasActiveItems(listOf(
+            androidx.work.WorkInfo.State.RUNNING,
+            androidx.work.WorkInfo.State.CANCELLED
+        )))
+        assertFalse(uniqueWorkChainHasActiveItems(listOf(
+            androidx.work.WorkInfo.State.CANCELLED,
+            androidx.work.WorkInfo.State.SUCCEEDED
+        )))
+    }
+
+    @Test fun cancellationRequiresConfirmedSchedulerQueryAndNoActiveGeneration() {
+        val oldGenerationRunning = listOf(androidx.work.WorkInfo.State.RUNNING)
+        val oldGenerationStopped = listOf(androidx.work.WorkInfo.State.CANCELLED)
+        assertFalse(maySettleCancellation("current", "CANCEL_REQUESTED", null, emptyList()))
+        assertFalse(maySettleCancellation("current", "CANCEL_REQUESTED", "current", oldGenerationRunning))
+        assertTrue(maySettleCancellation("current", "CANCEL_REQUESTED", "current", oldGenerationStopped))
+        assertFalse(maySettleCancellation("other", "CANCEL_REQUESTED", "current", oldGenerationStopped))
+    }
+
     @Test fun screenDoesNotExposeTheLegacyPeriodicSchedulerOrChargingClaim() {
         val controller = Robolectric.buildActivity(StatusActivity::class.java).setup()
         try {

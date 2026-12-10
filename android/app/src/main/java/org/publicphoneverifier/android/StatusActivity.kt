@@ -37,9 +37,25 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+internal fun uniqueWorkChainHasActiveItems(states: Iterable<WorkInfo.State>): Boolean =
+    states.any { it in setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED) }
+
+internal fun maySettleCancellation(
+    generation: String?,
+    cancelState: String,
+    confirmedGeneration: String?,
+    workStates: Iterable<WorkInfo.State>
+): Boolean = generation != null && cancelState == "CANCEL_REQUESTED" &&
+    confirmedGeneration == generation && !uniqueWorkChainHasActiveItems(workStates)
+
 /** One native settings/status screen; it exposes no signing control or WebView. */
 class StatusActivity : Activity() {
-    companion object { private const val MOBILE_WORK_NAME = "mobile-runtime-selected-profile-v2" }
+    companion object {
+        private const val MOBILE_WORK_NAME = "mobile-runtime-selected-profile-v2"
+        private val cancellationConfirmationExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "mobile1-cancel-confirmation").apply { isDaemon = true }
+        }
+    }
     private lateinit var status: TextView
     private lateinit var chainInfo: TextView
     private lateinit var startNodeButton: Button
@@ -78,9 +94,13 @@ class StatusActivity : Activity() {
         val currentWork = run.generation?.let { generation ->
             workInfos.firstOrNull { it.tags.contains(VerificationRunState.workTag(generation)) }
         }
-        if (run.generation != null && currentWork?.state == WorkInfo.State.CANCELLED &&
-            run.cancelState == "CANCEL_REQUESTED") {
-            VerificationRunState.completeCancellation(prefs, run.generation, reason = "WORK_CANCELLED")
+        if (maySettleCancellation(
+                run.generation, run.cancelState, cancellationConfirmedGeneration, workInfos.map { it.state }
+            )) {
+            // The unique chain can still contain an older generation while a
+            // replacement is being cancelled. Reconcile the whole chain rather
+            // than requiring a WorkInfo tagged with the current generation.
+            VerificationRunState.completeCancellationIfNoActiveWork(prefs, run.generation, hasActiveWork = false)
         } else if (run.generation != null && currentWork?.state == WorkInfo.State.FAILED) {
             VerificationRunState.failFromWorkManager(prefs, run.generation, "WORKMANAGER_FAILED")
         }
@@ -88,6 +108,7 @@ class StatusActivity : Activity() {
     }
     @Volatile private var startPending = false
     private var refreshSequence = 0L
+    @Volatile private var cancellationConfirmedGeneration: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -257,7 +278,18 @@ class StatusActivity : Activity() {
         refresh()
     }
 
-    override fun onResume() { super.onResume(); if (::status.isInitialized) refresh() }
+    override fun onResume() {
+        super.onResume()
+        if (::status.isInitialized) {
+            if (VerificationRunState.snapshot(getSharedPreferences("node_status_v1", MODE_PRIVATE)).cancelState == "CANCEL_REQUESTED") {
+                // Retry reconciliation after Activity/process recreation. The
+                // prior Activity may have died before WorkManager reported a
+                // terminal WorkInfo.
+                cancelMobileWork()
+            }
+            refresh()
+        }
+    }
 
     override fun onDestroy() {
         documentExecutor.shutdownNow()
@@ -533,9 +565,7 @@ class StatusActivity : Activity() {
 
     private fun enqueueMobileWork(profileId: String, generation: String): Boolean = runCatching {
         val context = applicationContext
-        if (VerificationRunState.cancellationRequested(
-                getSharedPreferences("node_status_v1", MODE_PRIVATE), generation
-            )) return false
+        val prefs = getSharedPreferences("node_status_v1", MODE_PRIVATE)
         val manager = WorkManager.getInstance(context)
         // Migrate/cancel every per-profile schedule from earlier releases. The
         // single stable name below makes the profile selection mutually exclusive.
@@ -549,10 +579,12 @@ class StatusActivity : Activity() {
                 NodeWorker.INPUT_PROFILE_ID to profileId,
                 VerificationRunState.INPUT_GENERATION to generation
             )).addTag(VerificationRunState.workTag(generation)).build()
-        manager.enqueueUniquePeriodicWork(MOBILE_WORK_NAME, ExistingPeriodicWorkPolicy.REPLACE, request)
-        if (VerificationRunState.cancellationRequested(
-                getSharedPreferences("node_status_v1", MODE_PRIVATE), generation
-            )) {
+        val accepted = VerificationRunState.enqueueIfCurrentAndNotCancelled(prefs, generation) {
+            manager.enqueueUniquePeriodicWork(MOBILE_WORK_NAME, ExistingPeriodicWorkPolicy.REPLACE, request)
+            true
+        }
+        if (!accepted) return false
+        if (VerificationRunState.cancellationRequested(prefs, generation)) {
             manager.cancelUniqueWork(MOBILE_WORK_NAME)
             return false
         }
@@ -561,15 +593,30 @@ class StatusActivity : Activity() {
 
     private fun cancelMobileWork() {
         val prefs = getSharedPreferences("node_status_v1", MODE_PRIVATE)
-        VerificationRunState.snapshot(prefs).generation?.let { VerificationRunState.requestCancel(prefs, it) }
-        val manager = WorkManager.getInstance(applicationContext)
-        manager.cancelUniqueWork(MOBILE_WORK_NAME)
+        val generation = VerificationRunState.snapshot(prefs).generation
+        generation?.let { VerificationRunState.requestCancel(prefs, it) }
+        val manager = runCatching { WorkManager.getInstance(applicationContext) }.getOrNull() ?: return
+        val operation = runCatching { manager.cancelUniqueWork(MOBILE_WORK_NAME) }.getOrNull() ?: return
         runCatching { NodeProfileStore(applicationContext).all().forEach { manager.cancelUniqueWork(legacyMobileWorkName(it.profileId)) } }
+        if (generation != null) {
+            operation.result.addListener({
+                runCatching {
+                    val infos = manager.getWorkInfosForUniqueWork(MOBILE_WORK_NAME).get(5, TimeUnit.SECONDS)
+                    workInfos = infos.orEmpty()
+                    val run = VerificationRunState.snapshot(prefs)
+                    if (run.generation == generation && run.cancelState == "CANCEL_REQUESTED")
+                        cancellationConfirmedGeneration = generation
+                    val active = uniqueWorkChainHasActiveItems(workInfos.map { it.state })
+                    VerificationRunState.completeCancellationIfNoActiveWork(prefs, generation, active)
+                }
+                mainHandler.post {
+                    if (!isFinishing && !isDestroyed) refresh()
+                }
+            }, cancellationConfirmationExecutor)
+        }
     }
 
     private fun stopMobileNode() {
-        val prefs = getSharedPreferences("node_status_v1", MODE_PRIVATE)
-        VerificationRunState.snapshot(prefs).generation?.let { VerificationRunState.requestCancel(prefs, it) }
         cancelMobileWork()
         refresh()
     }
