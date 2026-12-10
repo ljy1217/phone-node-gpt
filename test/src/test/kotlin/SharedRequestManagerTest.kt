@@ -48,8 +48,8 @@ class SharedRequestManagerTest {
     @Test fun partialReleaseKeepsRequestAndLastReleaseCancelsAndReleasesBytes() {
         val manager = SharedRequestManager<ByteArray>(maxInFlightBytes = 16)
         val cancelled = AtomicInteger()
-        val one = manager.acquire(key()) { cancelled.incrementAndGet() }
-        val two = manager.acquire(key()) { error("existing request must retain original cancellation") }
+        val one = manager.acquire(key(), cancelUnderlying = { cancelled.incrementAndGet() })
+        val two = manager.acquire(key(), cancelUnderlying = { error("existing request must retain original cancellation") })
         one.close()
         assertEquals(0, cancelled.get())
         val third = manager.acquire(key())
@@ -57,7 +57,7 @@ class SharedRequestManagerTest {
         two.close(); third.close()
         assertEquals(0L, manager.reservedByteCount())
 
-        val all = manager.acquire(key("provider-b")) { cancelled.incrementAndGet() }
+        val all = manager.acquire(key("provider-b"), cancelUnderlying = { cancelled.incrementAndGet() })
         all.close()
         assertEquals(1, cancelled.get())
         assertEquals(0, manager.activeRequestCount())
@@ -81,7 +81,7 @@ class SharedRequestManagerTest {
     @Test fun explicitCancelStopsOneUnderlyingRequestAndRemovesItsEntry() {
         val manager = SharedRequestManager<String>()
         val cancelled = AtomicInteger()
-        val one = manager.acquire(key()) { cancelled.incrementAndGet() }
+        val one = manager.acquire(key(), cancelUnderlying = { cancelled.incrementAndGet() })
         val two = manager.acquire(key())
         manager.cancel(key())
         assertEquals(1, cancelled.get())
