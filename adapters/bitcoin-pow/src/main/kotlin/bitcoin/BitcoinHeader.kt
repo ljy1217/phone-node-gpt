@@ -4,7 +4,7 @@ import java.math.BigInteger
 import java.security.MessageDigest
 
 /** Parsed Bitcoin mainnet block header. Raw bytes retain the 80-byte wire order. */
-data class BitcoinHeader private constructor(
+class BitcoinHeader private constructor(
     private val rawBytes: ByteArray,
     val version: Long,
     val previousHash: String,
