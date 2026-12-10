@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="AdapterRpcTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-10T10:26:00" hostname="runnervm5g69j" time="4.183">
+  <properties/>
+  <testcase name="trustEpochMismatchIsUnverifiedAndNeverAutoRefreshed()" classname="AdapterRpcTest" time="0.479"/>
+  <testcase name="twoRpcsAgreeingWithEachOtherOutsideFivePercentRemainUnverifiedAgainstSnapshot()" classname="AdapterRpcTest" time="0.277"/>
+  <testcase name="rpcDisagreementTimeoutAndLimitAreReported()" classname="AdapterRpcTest" time="2.793"/>
+  <testcase name="standardRpcMethodsProducePinnedEvidenceEnvelope()" classname="AdapterRpcTest" time="0.238"/>
+  <testcase name="refusesOneRpcCopiedUnderTwoIds()" classname="AdapterRpcTest" time="0.007"/>
+  <testcase name="rawLegacyVoteTransactionIsParsedAndItsEd25519SignatureIsVerified()" classname="AdapterRpcTest" time="0.385"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

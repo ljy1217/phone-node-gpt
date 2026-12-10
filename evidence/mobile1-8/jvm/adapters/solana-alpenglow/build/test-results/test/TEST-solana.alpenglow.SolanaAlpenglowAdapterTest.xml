@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="solana.alpenglow.SolanaAlpenglowAdapterTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-10T10:25:52" hostname="runnervm5g69j" time="7.827">
+  <properties/>
+  <testcase name="retry response bodies share one response cap and are reported cumulatively()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.129"/>
+  <testcase name="one unavailable certificate source fails closed without fallback()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.078"/>
+  <testcase name="retry delay cannot exceed logical request deadline()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.006"/>
+  <testcase name="certificate source list requires two distinct hosts()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.001"/>
+  <testcase name="timeout and oversized responses are rejected()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.007"/>
+  <testcase name="rankmap disagreement is rejected()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.314"/>
+  <testcase name="supplied actual mainnet certificate verifies through adapter and core engine()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="3.812"/>
+  <testcase name="certificate proof payload disagreement is rejected before threshold assessment()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.006"/>
+  <testcase name="duplicate ranks and duplicate bls keys are not counted twice()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.001"/>
+  <testcase name="certificate tip and proof must match across both configured hosts()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.001"/>
+  <testcase name="bitmap rank count mismatch is rejected()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.072"/>
+  <testcase name="80 and 60 percent thresholds use exact integer comparison()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.001"/>
+  <testcase name="429 and 503 retries use 1 2 4 seconds and stop after three retries()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.002"/>
+  <testcase name="run data limit is enforced across responses()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="0.002"/>
+  <testcase name="slot block id signature and bitmap mutations never verify()" classname="solana.alpenglow.SolanaAlpenglowAdapterTest" time="3.346"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

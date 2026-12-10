@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.publicphoneverifier.android.AndroidModuleTest" tests="19" skipped="0" failures="0" errors="0" timestamp="2026-12-10T10:27:18.466Z" hostname="runnervm5g69j" time="8.007">
+  <properties/>
+  <testcase name="verifiedRecordCodecReadsCoreCanonicalTupleWithoutMintingApproval" classname="org.publicphoneverifier.android.AndroidModuleTest" time="6.679"/>
+  <testcase name="bitcoinSettingsAndEditableHttpsSourcesPersist" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.158"/>
+  <testcase name="androidVerifierMatchesJvmVerifierOnCapturedTransactions" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.192"/>
+  <testcase name="runDeadlineIsExactlyFiveMinutes" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.042"/>
+  <testcase name="ethereumSettingsRequireUserCheckpointAndTwoConfiguredOperators" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.053"/>
+  <testcase name="chainIdentifiersCannotEscapePrivateStoreDirectory" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.038"/>
+  <testcase name="ethereumCheckpointStoreAdvancesOnlyForwardByPeriod" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.038"/>
+  <testcase name="bitcoinIsTheDefaultAndChainChoicePersists" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.045"/>
+  <testcase name="signedEnvelopeBindsAttestationDigestPolicyAndKeyIdentity" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.044"/>
+  <testcase name="signingApiHasNoRawByteOrExternalInputOverload" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.033"/>
+  <testcase name="checkpointStorageAllowsForwardOnlyAndRejectsRollback" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.029"/>
+  <testcase name="atomicStoreAcceptsVerifiedRecordAndRejectsDuplicateAndRollback" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.039"/>
+  <testcase name="automaticCheckpointAdvanceRequiresVerifiedBitcoinRecord" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.038"/>
+  <testcase name="storedSlotsMustStrictlyAdvanceAndRejectDuplicates" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.029"/>
+  <testcase name="measurementJournalKeepsLegacyRowsAndSeparatesRunsFromVerifiedRuns" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.16"/>
+  <testcase name="oversizedLocalStoreIsRejectedBeforeJsonParsing" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.064"/>
+  <testcase name="failedRecordsCannotBeSignedOrStored" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.042"/>
+  <testcase name="windowInsetsAreAppliedToTheScreenRootPadding" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.226"/>
+  <testcase name="keyAttestationDescriptionChecksChallengeAndHardwareSecurityLevels" classname="org.publicphoneverifier.android.AndroidModuleTest" time="0.049"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

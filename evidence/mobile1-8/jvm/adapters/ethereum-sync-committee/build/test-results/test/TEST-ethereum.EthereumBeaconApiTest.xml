@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ethereum.EthereumBeaconApiTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-10T10:26:07" hostname="runnervm5g69j" time="0.175">
+  <properties/>
+  <testcase name="bootstrap URL validates 32 byte root and preserves hex prefix()" classname="ethereum.EthereumBeaconApiTest" time="0.047"/>
+  <testcase name="two sources require distinct hosts and declared operators()" classname="ethereum.EthereumBeaconApiTest" time="0.009"/>
+  <testcase name="jsonEnvelopeBoundsRejectOversizedStringBeforeGsonTreeCreation()" classname="ethereum.EthereumBeaconApiTest" time="0.015"/>
+  <testcase name="redirect is rejected and never followed()" classname="ethereum.EthereumBeaconApiTest" time="0.01"/>
+  <testcase name="source and request urls reject insecure or ambiguous inputs()" classname="ethereum.EthereumBeaconApiTest" time="0.003"/>
+  <testcase name="declared oversized content length is rejected before opening body()" classname="ethereum.EthereumBeaconApiTest" time="0.003"/>
+  <testcase name="request cancellation disconnects active connection()" classname="ethereum.EthereumBeaconApiTest" time="0.003"/>
+  <testcase name="oversized streaming response is stopped at byte limit()" classname="ethereum.EthereumBeaconApiTest" time="0.003"/>
+  <testcase name="total byte budget is shared across client requests()" classname="ethereum.EthereumBeaconApiTest" time="0.006"/>
+  <testcase name="overall deadline disconnects active connection()" classname="ethereum.EthereumBeaconApiTest" time="0.051"/>
+  <testcase name="retry exhaustion uses all three injected delay steps()" classname="ethereum.EthereumBeaconApiTest" time="0.004"/>
+  <testcase name="429 and 503 retry exactly three delay steps before success()" classname="ethereum.EthereumBeaconApiTest" time="0.002"/>
+  <testcase name="jsonEnvelopeBoundsRejectDeepNestingAndExcessiveStructuralTokens()" classname="ethereum.EthereumBeaconApiTest" time="0.01"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
