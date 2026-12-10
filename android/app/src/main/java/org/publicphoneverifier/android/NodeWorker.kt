@@ -24,6 +24,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
     @Volatile private var mobileRunControl: core.RunControl? = null
     @Volatile private var activeProfileId: String? = null
     @Volatile private var profileRunLease: ProfileRunGate.Lease? = null
+    private val cancellationRequested = java.util.concurrent.atomic.AtomicBoolean(false)
     private data class LiveOutcome(
         val verification: core.VerificationResult,
         val bytesReceived: Long?,
@@ -33,12 +34,14 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
 
     @OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        cancellationRequested.set(false)
         // Run the handler as cancellation begins, not only after blocking I/O
         // returns. This disconnects the active HttpURLConnection immediately.
         coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion(
             onCancelling = true, invokeImmediately = true
         ) { cause ->
             if (cause != null) {
+                cancellationRequested.set(true)
                 activeTask?.cancel(true)
                 mobileRunControl?.cancel("WORK_CANCELLED")
             }
@@ -85,7 +88,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
                 }
             }
             activeTask = task
-            pool.execute(task)
+            if (cancellationRequested.get()) task.cancel(true) else pool.execute(task)
             val started = SystemClock.elapsedRealtime()
             var stopReason: String? = null
             while (!task.isDone) {
@@ -208,6 +211,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         val guardedControl = GuardedRunControl(core.BoundedRunControl(boundedBudget)) { safeResourceSample(applicationContext) }
         val cancellableControl = CancellationAwareRunControl(guardedControl)
         mobileRunControl = cancellableControl
+        if (cancellationRequested.get()) cancellableControl.cancel("WORK_CANCELLED")
         val result = try { registry.verify(profile, cancellableControl) }
         catch (t: Throwable) {
             mobileRunControl = null
