@@ -99,6 +99,15 @@ class SharedRequestManagerTest {
         assertEquals(0L, manager.reservedByteCount())
     }
 
+    @Test fun explicitCompletionPreventsStartingNetworkWork() {
+        val manager = SharedRequestManager<String>()
+        val lease = manager.acquire(key())
+        manager.complete(key(), "already-completed")
+        assertEquals("already-completed", lease.execute({}, { 1000 }) { error("completed request must not execute") })
+        lease.close()
+        assertEquals(0, manager.activeRequestCount())
+    }
+
     @Test fun thousandCompletedRequestsLeaveNoRecords() {
         val manager = SharedRequestManager<Int>()
         repeat(1_000) { i ->

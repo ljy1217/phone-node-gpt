@@ -152,7 +152,7 @@ class SharedRequestManager<T>(
         var runAction = false
         synchronized(lock) {
             entry = activeEntry(lease)
-            if (!entry.started) {
+            if (!entry.started && !entry.result.isDone) {
                 entry.started = true
                 lease.markProducer()
                 runAction = true
@@ -216,9 +216,10 @@ class SharedRequestManager<T>(
         val cancel: (() -> Unit)?
         synchronized(lock) {
             val entry = entries.remove(key) ?: return
-            entry.result.completeExceptionally(CancellationException("SHARED_REQUEST_CANCELLED"))
+            val wasInFlight = !entry.result.isDone
+            if (wasInFlight) entry.result.completeExceptionally(CancellationException("SHARED_REQUEST_CANCELLED"))
             bytesReserved -= entry.reservedBytes
-            cancel = if (entry.started) entry.cancelUnderlying else null
+            cancel = if (wasInFlight && entry.started) entry.cancelUnderlying else null
         }
         cancel?.let { runCatching(it) }
     }
