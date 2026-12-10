@@ -2,12 +2,15 @@ package org.publicphoneverifier.android
 
 import android.content.Intent
 import android.net.Uri
+import org.junit.runner.RunWith
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.robolectric.RobolectricTestRunner
 import java.io.ByteArrayInputStream
 
+@RunWith(RobolectricTestRunner::class)
 class SelectedDocumentInputTest {
     @Test fun acceptsOnlyGrantedContentUris() {
         val selected = Intent().setData(Uri.parse("content://provider.example/document/123"))
