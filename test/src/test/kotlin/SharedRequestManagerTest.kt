@@ -28,8 +28,8 @@ class SharedRequestManagerTest {
             gate.countDown()
             assertEquals(List(100) { "same" }, jobs.map { it.get(10, TimeUnit.SECONDS) })
             assertEquals(1, calls.get())
-            assertEquals(0, manager.activeRequestCount())
         } finally { leases.forEach { it.close() }; pool.shutdownNow() }
+        assertEquals(0, manager.activeRequestCount())
     }
 
     @Test fun providerAndParametersArePartOfIdentity() {
