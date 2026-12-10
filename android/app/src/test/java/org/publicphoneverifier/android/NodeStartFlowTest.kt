@@ -200,7 +200,7 @@ class NodeStartFlowTest {
             val plugin = object : ChainPlugin {
                 override val descriptor = ethereum.EthereumMobilePlugin().descriptor
                 override fun requests(anchor: TrustAnchor, current: ChainCheckpoint, sources: List<SourceDescriptor>) =
-                    sources.map { EvidenceRequest(old.chain, it.identity.sourceId, "test-proof", 100) }
+                    sources.map { EvidenceRequest(old.chain, it.identity.sourceId, "test-proof", maxResponseBytes = 100) }
                 override fun assess(anchor: TrustAnchor, current: ChainCheckpoint, responses: List<EvidenceResponse>, control: RunControl) =
                     PluginAssessment(core.ResultStatus.VERIFIED, candidate, "44".repeat(32))
             }
