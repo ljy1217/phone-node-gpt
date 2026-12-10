@@ -28,7 +28,7 @@ class RunPolicyTest {
         constraints.forEach {
             assertFalse(it.requiresCharging())
             assertTrue(it.requiresBatteryNotLow())
-            assertEquals(NetworkType.UNMETERED, it.getRequiredNetworkType())
+            assertEquals(NetworkType.UNMETERED, it.requiredNetworkType)
         }
     }
 
