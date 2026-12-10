@@ -1,0 +1,24 @@
+{
+  "network": "Ethereum mainnet",
+  "source": "https://lodestar-mainnet.chainsafe.io/eth/v1/beacon/light_client/updates?start_period=1928&count=4",
+  "retrievedUtc": "2026-12-08",
+  "periods": [
+    1929,
+    1930,
+    1931
+  ],
+  "items": [
+    "mainnet-light-client-period-1929.json",
+    "mainnet-light-client-period-1930.json",
+    "mainnet-light-client-period-1931.json"
+  ],
+  "signatureVerification": "Mobile1 verifier checks aggregate BLS signatures, period-selected committee transitions, next_sync_committee and finality branches in stored update tests. These vectors do not include a verified bootstrap response; full live sync is not claimed.",
+  "forkScheduleSource": "https://raw.githubusercontent.com/ethereum/consensus-specs/master/configs/mainnet.yaml",
+  "forkVersion": "0x06000000 (Fulu)",
+  "syncCommitteeParticipation": {
+    "1929": "510/512",
+    "1930": "512/512",
+    "1931": "511/512",
+    "requiredMinimum": "342/512 (at least 2/3)"
+  }
+}

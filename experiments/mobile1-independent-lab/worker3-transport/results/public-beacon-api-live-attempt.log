@@ -1,0 +1,7 @@
+Attempt type: direct public Beacon API request; response was not obtained and no verification was run.
+URL: https://ethereum-beacon-api.publicnode.com/eth/v1/beacon/light_client/finality_update
+Command: curl --max-time 5 -sS -o /tmp/mobile1-beacon-live-response -w 'http=%{http_code} bytes=%{size_download}\n' 'https://ethereum-beacon-api.publicnode.com/eth/v1/beacon/light_client/finality_update'
+Attempt time (UTC): 2026-12-10T01:04:29Z
+stdout: http=000 bytes=0
+stderr: curl: (28) Connection timed out after 5002 milliseconds
+exit code: 28

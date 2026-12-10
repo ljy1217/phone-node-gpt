@@ -1,0 +1,12 @@
+{
+  "endpoints": [
+    {"id":"rpc-a","url":"https://YOUR-INDEPENDENT-DEVNET-RPC-A"},
+    {"id":"rpc-b","url":"https://YOUR-INDEPENDENT-DEVNET-RPC-B"}
+  ],
+  "trustSnapshotFile":"trust-snapshot.json",
+  "scanLagSlots":32,
+  "scanMaxSlots":64,
+  "maxStakeDeltaPercent":5,
+  "dataLimitBytes":20971520,
+  "timeoutSeconds":8
+}

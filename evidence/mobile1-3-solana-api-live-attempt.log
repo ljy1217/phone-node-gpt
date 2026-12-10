@@ -1,0 +1,10 @@
+Mobile1-3 public Alpenglow feed request attempt
+Date: 2026-12-10 KST
+Target: https://pipe.network/solana-data/alpenglow/index.json
+Command:
+curl --max-time 5 -sS -o /tmp/mobile1-3-live-solana -w 'http=%{http_code} bytes=%{size_download}\n' 'https://pipe.network/solana-data/alpenglow/index.json'
+Exit code: 28
+stderr: curl: (28) Connection timed out after 5002 milliseconds
+stdout: http=000 bytes=0
+
+Classification: attempted, but no response data received; no live Solana evidence or verification result was obtained.

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "description": "정수 지분 합계와 고유 서명자만으로 2/3 기준을 판정하는 정답 벡터. Ed25519 검증 자체는 Kotlin 시험이 별도로 수행한다.",
+  "vectors": [
+    {
+      "id": "exactly-two-thirds",
+      "members": [{"id":"A","stake":40},{"id":"B","stake":30},{"id":"C","stake":30}],
+      "votes": [{"id":"A","signatureValid":true},{"id":"B","signatureValid":true}],
+      "expected": {"status":"verified","signedStake":70,"totalStake":100}
+    },
+    {
+      "id": "below-two-thirds",
+      "members": [{"id":"A","stake":40},{"id":"B","stake":30},{"id":"C","stake":30}],
+      "votes": [{"id":"A","signatureValid":true}],
+      "expected": {"status":"mismatch","signedStake":40,"totalStake":100}
+    },
+    {
+      "id": "duplicate-does-not-add-stake",
+      "members": [{"id":"A","stake":40},{"id":"B","stake":30},{"id":"C","stake":30}],
+      "votes": [{"id":"A","signatureValid":true},{"id":"A","signatureValid":true},{"id":"B","signatureValid":true}],
+      "expected": {"status":"mismatch","signedStake":70,"totalStake":100}
+    },
+    {
+      "id": "invalid-signature-does-not-add-stake",
+      "members": [{"id":"A","stake":40},{"id":"B","stake":30},{"id":"C","stake":30}],
+      "votes": [{"id":"A","signatureValid":false},{"id":"B","signatureValid":true}],
+      "expected": {"status":"mismatch","signedStake":30,"totalStake":100}
+    },
+    {
+      "id": "same-rpc-stake-table-still-pinned",
+      "members": [{"id":"A","stake":41},{"id":"B","stake":30},{"id":"C","stake":29}],
+      "votes": [{"id":"A","signatureValid":true},{"id":"B","signatureValid":true}],
+      "pinnedMembers": [{"id":"A","stake":40},{"id":"B","stake":30},{"id":"C","stake":30}],
+      "expected": {"status":"mismatch","reason":"TRUST_SET_MISMATCH"}
+    }
+  ]
+}

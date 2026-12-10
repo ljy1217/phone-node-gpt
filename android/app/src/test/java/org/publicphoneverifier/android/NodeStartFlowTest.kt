@@ -1,0 +1,294 @@
+package org.publicphoneverifier.android
+
+import android.content.Context
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.TextView
+import core.ChainCheckpoint
+import core.ChainPlugin
+import core.ChainRef
+import core.ChainDescriptor
+import core.CheckpointComparator
+import core.CheckpointOrder
+import core.SourcePolicy
+import core.EvidenceRequest
+import core.EvidenceResponse
+import core.EvidenceTransport
+import core.PluginAssessment
+import core.RunControl
+import core.SourceDescriptor
+import core.SourceIdentity
+import core.TrustAnchor
+import core.RunBudget
+import core.GuardedRunControl
+import core.IdentityAssurance
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.json.JSONObject
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+class NodeStartFlowTest {
+    private val chain = ChainRef("test-chain", "test-network")
+    private val checkpoint = ChainCheckpoint(chain, "10", "block-10")
+    private val source = SourceDescriptor(SourceIdentity("source-a", "operator-a", "group-a", IdentityAssurance.USER_DECLARED), "https://example.invalid", "https")
+    private val budget = RunBudget(2, 4, 1024, 2048, 512, 5_000)
+
+    @Test fun missingTrustProfileCannotQueueWork() {
+        withStore { store ->
+            var enqueued = false
+            val result = MobileNodeController(store, registry()).start(null, ready(), { enqueued = true; true })
+            assertEquals(MobileNodeState.UNAVAILABLE, result.state)
+            assertEquals("USER_CONFIRMED_PROFILE_REQUIRED", result.reason)
+            assertFalse(enqueued)
+        }
+    }
+
+    @Test fun endpointDataAloneDoesNotCreateOrTrustProfile() {
+        withStore { store ->
+            val profile = profile()
+            try { store.put(profile, explicitTrustConfirmation = false); fail("must require explicit trust confirmation") }
+            catch (e: IllegalArgumentException) { assertEquals("USER_CONFIRMATION_REQUIRED_FOR_START_POINT", e.message) }
+            assertNull(store.selected())
+        }
+    }
+
+    @Test fun importedProfileDoesNotTrustEmbeddedFlagsOrOperatorClaims() {
+        withStore { store ->
+            val claimed = profile().copy(sources = listOf(source.copy(
+                identity = source.identity.copy(assurance = IdentityAssurance.CONFIGURED_REGISTRY)
+            )))
+            store.put(claimed, explicitTrustConfirmation = true)
+            val stored = File(RuntimeEnvironment.getApplication().filesDir, "mobile-node-profiles-v1.json").readText()
+            val root = JSONObject(stored)
+            val raw = root.getJSONObject("profiles").getJSONObject(root.getString("selected"))
+                .toString().toByteArray(Charsets.UTF_8)
+            val imported = NodeProfileStore(RuntimeEnvironment.getApplication()).parseUntrustedImport(raw)
+            assertFalse(imported.trustConfirmed)
+            assertEquals(IdentityAssurance.USER_DECLARED, imported.sources.single().identity.assurance)
+        }
+    }
+
+    @Test fun oversizedProfileImportIsRejected() {
+        withStore { store ->
+            try { store.parseUntrustedImport(ByteArray(NodeProfileStore.MAX_PROFILE_IMPORT_BYTES + 1)); fail("oversized import must fail") }
+            catch (e: IllegalArgumentException) { assertEquals("PROFILE_IMPORT_SIZE_INVALID", e.message) }
+        }
+    }
+
+    @Test fun missingAuditedPluginIsUnavailableAndDoesNotQueue() {
+        withStore { store ->
+            store.put(profile(), explicitTrustConfirmation = true)
+            var enqueued = false
+            val result = MobileNodeController(store, MobileProviderRegistry()).start(profileId(), ready(), { enqueued = true; true })
+            assertEquals(MobileNodeState.UNAVAILABLE, result.state)
+            assertTrue(result.reason.startsWith("CHAIN_PLUGIN_UNAVAILABLE"))
+            assertFalse(enqueued)
+        }
+    }
+
+    @Test fun legacySolanaAndAlpenglowCannotBeReportedSupportedWithoutAnAlpenglowPlugin() {
+        withStore { store ->
+            val solanaChain = ChainRef("solana:mainnet-beta", "mainnet-beta")
+            val solanaCheckpoint = ChainCheckpoint(solanaChain, "100", "slot-100")
+            val solanaProfile = MobileNodeProfile(
+                NodeProfileStore.profileId(solanaChain),
+                TrustAnchor(solanaChain, solanaCheckpoint, "user-anchor", byteArrayOf(7)),
+                solanaCheckpoint,
+                listOf(source), budget, true
+            )
+            store.put(solanaProfile, explicitTrustConfirmation = true)
+            val result = MobileNodeController(store, MobileProviderRegistry()).preflight(solanaProfile.profileId)
+            assertEquals(MobileNodeState.UNAVAILABLE, result?.state)
+            assertEquals("SOLANA_ALPENGLOW_EVIDENCE_PLUGIN_UNAVAILABLE:solana:mainnet-beta", result?.reason)
+
+            val ethereumPlugin = ethereum.EthereumMobilePlugin()
+            val registry = MobileProviderRegistry(listOf(ethereumPlugin), transport())
+            assertNotNull(registry.plugin(ethereum.EthereumMobilePlugin.CHAIN))
+            assertNull(registry.plugin(ChainRef("solana-compatible", "mainnet")))
+            assertNull(registry.plugin(ChainRef("solana:mainnet-beta", "mainnet-beta")))
+        }
+    }
+
+    @Test fun userDeclaredOperatorLabelsDoNotMeetConfiguredRegistryPolicy() {
+        withStore { store ->
+            store.put(profile(), explicitTrustConfirmation = true)
+            val stricter = MobileProviderRegistry(listOf(plugin(SourcePolicy(minConfiguredOperatorGroups = 1))), transport())
+            val controller = MobileNodeController(store, stricter)
+            val preflight = controller.preflight(profileId())
+            assertEquals("SOURCE_POLICY_OPERATOR_GROUPS_UNCONFIRMED", preflight?.reason)
+            var enqueued = false
+            val result = controller.start(profileId(), ready()) { enqueued = true; true }
+            assertEquals(MobileNodeState.UNAVAILABLE, result.state)
+            assertEquals("SOURCE_POLICY_OPERATOR_GROUPS_UNCONFIRMED", result.reason)
+            assertFalse(enqueued)
+        }
+    }
+
+    @Test fun userDeclaredSourcesKeepStartDisabledAndExplainRegistryRequirement() {
+        withStore { store ->
+            store.put(profile(), explicitTrustConfirmation = true)
+            val registryPolicy = SourcePolicy(
+                minSuccessfulSources = 1,
+                minConfiguredOperatorGroups = 1,
+                minConfiguredNetworkGroups = 1
+            )
+            MobileRuntimeBindings.install(MobileProviderRegistry(listOf(plugin(registryPolicy)), transport()))
+            try {
+                val activityController = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                val activity = activityController.get()
+                val views = allViews(activity.window.decorView)
+                val start = views.filterIsInstance<Button>().single { it.text.toString() == "노드 시작" }
+                val explanation = views.filterIsInstance<TextView>().first { it.text.toString().contains("시작 불가:") }
+                assertFalse("policy-incomplete profile must not enable start", start.isEnabled)
+                assertTrue(explanation.text.toString().contains("출처 운영자 그룹이 신뢰 registry에 등록되지 않았습니다"))
+                activityController.pause().stop().destroy()
+            } finally {
+                MobileRuntimeBindings.install(MobileProviderRegistry())
+            }
+        }
+    }
+
+    @Test fun policyPreflightDoesNotClaimOsOrScreenOffExecutionIsGuaranteed() {
+        withStore { store ->
+            store.put(profile(), explicitTrustConfirmation = true)
+            MobileRuntimeBindings.install(MobileProviderRegistry(listOf(plugin()), transport()))
+            try {
+                val activityController = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                val activity = activityController.get()
+                val views = allViews(activity.window.decorView)
+                val start = views.filterIsInstance<Button>().single { it.text.toString() == "노드 시작" }
+                val summary = views.filterIsInstance<TextView>().first { it.text.toString().contains("정책 사전검사 통과") }
+                assertTrue("passing policy preflight enables the start action", start.isEnabled)
+                assertTrue(summary.text.toString().contains("OS가 지연할 수 있습니다"))
+                assertTrue(summary.text.toString().contains("화면 꺼짐 중 실행은 보장되지 않습니다"))
+                activityController.pause().stop().destroy()
+            } finally {
+                MobileRuntimeBindings.install(MobileProviderRegistry())
+            }
+        }
+    }
+
+    private fun allViews(root: View): List<View> = buildList {
+        add(root)
+        if (root is ViewGroup) for (index in 0 until root.childCount) addAll(allViews(root.getChildAt(index)))
+    }
+
+    @Test fun oneTapQueuesAndReportsOsDeferredConditionsTruthfully() {
+        withStore { store ->
+            store.put(profile(), explicitTrustConfirmation = true)
+            var queuedId: String? = null
+            val result = MobileNodeController(store, registry()).start(profileId(), MobileRuntimeReadiness(false, true)) {
+                queuedId = it; true
+            }
+            assertEquals(profileId(), queuedId)
+            assertEquals(MobileNodeState.OS_DEFERRED, result.state)
+            assertEquals("OS_DEFERRED_WAITING_FOR_NETWORK", result.reason)
+        }
+    }
+
+    @Test fun readyOneTapQueuesExactlyOncePerControllerCall() {
+        withStore { store ->
+            store.put(profile(), explicitTrustConfirmation = true)
+            var count = 0
+            val result = MobileNodeController(store, registry()).start(profileId(), ready()) { count++; true }
+            assertEquals(MobileNodeState.QUEUED, result.state)
+            assertEquals(1, count)
+        }
+    }
+
+    @Test fun backwardsCheckpointBlocksStart() {
+        withStore { store ->
+            val earlier = ChainCheckpoint(chain, "9", "block-9")
+            store.put(profile(current = earlier), explicitTrustConfirmation = true)
+            var count = 0
+            val result = MobileNodeController(store, registry()).start(profileId(), ready()) { count++; true }
+            assertEquals(MobileNodeState.MISMATCH, result.state)
+            assertEquals("CURRENT_CHECKPOINT_BEFORE_TRUST_ANCHOR", result.reason)
+            assertEquals(0, count)
+        }
+    }
+
+    @Test fun profileRoundTripsAndSelectionPersists() {
+        withStore { store ->
+            store.put(profile(), explicitTrustConfirmation = true)
+            val loaded = store.selected()!!
+            assertEquals(profileId(), loaded.profileId)
+            assertEquals(checkpoint, loaded.current)
+            assertEquals(source, loaded.sources.single())
+            assertEquals("user-anchor", loaded.anchor.anchorId)
+            assertEquals(IdentityAssurance.USER_DECLARED, loaded.sources.single().identity.assurance)
+        }
+    }
+
+    @Test fun guardedRunStopsWhenBatteryIsLow() {
+        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(false, 250) }
+        try { control.checkActive(); fail("low battery must stop verification") }
+        catch (e: core.RunLimitException) { assertEquals("BATTERY_LOW", e.reason) }
+    }
+
+    @Test fun guardedRunStopsAtBatteryTemperatureLimit() {
+        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(true, 400) }
+        try { control.checkActive(); fail("thermal limit must stop verification") }
+        catch (e: core.RunLimitException) { assertEquals("BATTERY_TEMPERATURE_LIMIT", e.reason) }
+    }
+
+    @Test fun guardedRunAllowsUnpluggedNormalBatteryAndTemperature() {
+        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(true, 399) }
+        control.checkActive()
+        control.reserveRequest()
+        assertEquals(1, control.usage().requests)
+    }
+
+    @Test fun profileReplacementCannotRollBackStoredCheckpoint() {
+        withStore { store ->
+            store.put(profile(), explicitTrustConfirmation = true)
+            val earlier = ChainCheckpoint(chain, "9", "block-9")
+            try { store.put(profile(current = earlier), explicitTrustConfirmation = true); fail("profile overwrite must not reset progress") }
+            catch (e: IllegalArgumentException) { assertEquals("PROFILE_EXISTS_USE_FORWARD_CHECKPOINT_UPDATE", e.message) }
+            assertEquals(checkpoint, store.selected()!!.current)
+        }
+    }
+
+    private fun registry(): MobileProviderRegistry = MobileProviderRegistry(listOf(plugin()), transport())
+
+    private fun transport(): EvidenceTransport = object : EvidenceTransport {
+        override fun exchange(source: SourceDescriptor, request: EvidenceRequest, control: RunControl) =
+            EvidenceResponse(request.chain, request.sourceId, 200, byteArrayOf(1), 1, 0, 1, "application/octet-stream")
+    }
+
+    private fun plugin(sourcePolicy: SourcePolicy = SourcePolicy(minSuccessfulSources = 1)): ChainPlugin = object : ChainPlugin {
+        override val descriptor = ChainDescriptor(chain, CheckpointComparator { previous, candidate ->
+            val a = previous.position.toLongOrNull(); val b = candidate.position.toLongOrNull()
+            if (a == null || b == null) CheckpointOrder.INCOMPARABLE
+            else when { b < a -> CheckpointOrder.BEFORE; b == a -> CheckpointOrder.EQUAL; else -> CheckpointOrder.AFTER }
+        }, sourcePolicy)
+        override fun requests(anchor: TrustAnchor, current: ChainCheckpoint, sources: List<SourceDescriptor>) =
+            listOf(EvidenceRequest(chain, sources.first().identity.sourceId, "head", maxResponseBytes = 100))
+        override fun assess(anchor: TrustAnchor, current: ChainCheckpoint, responses: List<EvidenceResponse>, control: RunControl): PluginAssessment {
+            control.checkActive()
+            return PluginAssessment(core.ResultStatus.VERIFIED)
+        }
+    }
+
+    private fun profile(current: ChainCheckpoint = checkpoint) = MobileNodeProfile(
+        profileId(), TrustAnchor(chain, checkpoint, "user-anchor", byteArrayOf(7)), current,
+        listOf(source), budget, true
+    )
+
+    private fun profileId() = NodeProfileStore.profileId(chain)
+    private fun ready() = MobileRuntimeReadiness(true, true)
+
+    private inline fun withStore(block: (NodeProfileStore) -> Unit) {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val file = File(context.filesDir, "mobile-node-profiles-v1.json")
+        File(context.filesDir, "mobile-node-profiles-v1.json.bak").delete()
+        file.delete()
+        try { block(NodeProfileStore(context)) }
+        finally { file.delete(); File(context.filesDir, "mobile-node-profiles-v1.json.bak").delete() }
+    }
+}

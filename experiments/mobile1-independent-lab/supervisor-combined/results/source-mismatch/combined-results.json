@@ -1,0 +1,121 @@
+{
+  "experimentId": "supervisor-combined",
+  "title": "Bitcoin proof hash reuse + Ethereum evidence transport combination",
+  "baselineTechniqueId": "existing+plain",
+  "input": {
+    "fixtureRoot": "/workspace/scratch/b9b3117aeee5/mobile1-experiment-baseline/extracted/모바일1",
+    "trials": 1,
+    "profileCount": 1,
+    "periodMillis": 900000,
+    "maxFreshnessMillis": 900000,
+    "networkDelayMillis": 0,
+    "failureMode": "source-mismatch",
+    "seed": 1
+  },
+  "results": [
+    {
+      "techniqueId": "existing+plain",
+      "verificationChecks": 4,
+      "acceptedChecks": 1,
+      "rejectedChecks": 3,
+      "outcomeDigest": "4acd727b97713d22a85fade87fc9a737e0f92051a617e7ceb10a6a3acebb0983",
+      "proofOperations": 4048,
+      "logicalRequests": 6,
+      "physicalAttempts": 6,
+      "bytesSent": 546,
+      "bytesReceived": 712551,
+      "wallTimeNanos": 569248416,
+      "peakHeapBytes": 88177736,
+      "maxObservedStalenessMillis": 900000,
+      "errors": [
+        "bitcoin_fixture_result\u003d1/1 accepted; proof_operations\u003d4048",
+        "transport_fixture_result\u003d0/3 accepted; mock_received_bytes\u003d712551",
+        "combination\u003dexecuted both suites sequentially over their preserved, distinct fixtures; this is not production integration",
+        "network_model\u003dSIMULATED; bytes_sent/received are mock wire bytes",
+        "retry_count\u003d3",
+        "proof_outcome_basis\u003dcanonical fixture response SHA-256 equality; production BLS proof not rerun here",
+        "rejection\u003dSOURCE_MISMATCH"
+      ]
+    },
+    {
+      "techniqueId": "buffer-reuse+gzip-sequential",
+      "verificationChecks": 4,
+      "acceptedChecks": 1,
+      "rejectedChecks": 3,
+      "outcomeDigest": "4acd727b97713d22a85fade87fc9a737e0f92051a617e7ceb10a6a3acebb0983",
+      "proofOperations": 2023,
+      "logicalRequests": 6,
+      "physicalAttempts": 6,
+      "bytesSent": 546,
+      "bytesReceived": 374718,
+      "wallTimeNanos": 138012369,
+      "peakHeapBytes": 97117264,
+      "maxObservedStalenessMillis": 900000,
+      "errors": [
+        "bitcoin_fixture_result\u003d1/1 accepted; proof_operations\u003d2023",
+        "transport_fixture_result\u003d0/3 accepted; mock_received_bytes\u003d374718",
+        "combination\u003dexecuted both suites sequentially over their preserved, distinct fixtures; this is not production integration",
+        "network_model\u003dSIMULATED; bytes_sent/received are mock wire bytes",
+        "retry_count\u003d3",
+        "proof_outcome_basis\u003dcanonical fixture response SHA-256 equality; production BLS proof not rerun here",
+        "rejection\u003dSOURCE_MISMATCH"
+      ]
+    },
+    {
+      "techniqueId": "buffer-reuse+parallel-transport",
+      "verificationChecks": 4,
+      "acceptedChecks": 1,
+      "rejectedChecks": 3,
+      "outcomeDigest": "4acd727b97713d22a85fade87fc9a737e0f92051a617e7ceb10a6a3acebb0983",
+      "proofOperations": 2023,
+      "logicalRequests": 6,
+      "physicalAttempts": 6,
+      "bytesSent": 546,
+      "bytesReceived": 712551,
+      "wallTimeNanos": 59937513,
+      "peakHeapBytes": 95894664,
+      "maxObservedStalenessMillis": 900000,
+      "errors": [
+        "bitcoin_fixture_result\u003d1/1 accepted; proof_operations\u003d2023",
+        "transport_fixture_result\u003d0/3 accepted; mock_received_bytes\u003d712551",
+        "combination\u003dexecuted both suites sequentially over their preserved, distinct fixtures; this is not production integration",
+        "network_model\u003dSIMULATED; bytes_sent/received are mock wire bytes",
+        "retry_count\u003d3",
+        "proof_outcome_basis\u003dcanonical fixture response SHA-256 equality; production BLS proof not rerun here",
+        "rejection\u003dSOURCE_MISMATCH"
+      ]
+    },
+    {
+      "techniqueId": "parallel-proof+gzip",
+      "verificationChecks": 4,
+      "acceptedChecks": 1,
+      "rejectedChecks": 3,
+      "outcomeDigest": "4acd727b97713d22a85fade87fc9a737e0f92051a617e7ceb10a6a3acebb0983",
+      "proofOperations": 2023,
+      "logicalRequests": 6,
+      "physicalAttempts": 6,
+      "bytesSent": 546,
+      "bytesReceived": 374718,
+      "wallTimeNanos": 60913358,
+      "peakHeapBytes": 96739520,
+      "maxObservedStalenessMillis": 900000,
+      "errors": [
+        "bitcoin_fixture_result\u003d1/1 accepted; proof_operations\u003d2023",
+        "transport_fixture_result\u003d0/3 accepted; mock_received_bytes\u003d374718",
+        "combination\u003dexecuted both suites sequentially over their preserved, distinct fixtures; this is not production integration",
+        "network_model\u003dSIMULATED; bytes_sent/received are mock wire bytes",
+        "retry_count\u003d3",
+        "proof_outcome_basis\u003dcanonical fixture response SHA-256 equality; production BLS proof not rerun here",
+        "rejection\u003dSOURCE_MISMATCH"
+      ]
+    }
+  ],
+  "exactOutcomeEquality": true,
+  "freshnessWithinLimit": true,
+  "measurementNotes": [
+    "Bitcoin side runs the preserved Bitcoin mainnet proof; Ethereum side compares canonical fixture bodies from three preserved mainnet updates.",
+    "The combination joins two independent offline suites. It does not implement production cross-chain verification or perform live HTTP/BLS on the transport side.",
+    "Bitcoin proof-operation and host wall-time metrics are measured; Ethereum transport byte counts are simulated gzip/plain mock bytes.",
+    "No actual network transfer, Android runtime, thermal, or battery measurement was performed. Nothing is recommended for production adoption based on this combined run alone."
+  ]
+}

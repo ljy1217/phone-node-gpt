@@ -1,0 +1,7 @@
+Command (from experiments/mobile1-independent-lab):
+../../모바일1/gradlew :worker4-scheduler:test :worker4-scheduler:run --args="../../모바일1 1 3 900000 900000 0 none 17 raw-results"
+
+Result: NOT RUN. The wrapper tried to download Gradle 8.10.2 and failed because the environment had no network route:
+java.net.SocketException: Network is unreachable
+
+No Kotlin/Gradle tests or Kotlin raw result were produced in this environment. Python scheduler-model tests are separate supplemental simulation tests and do not validate the Kotlin MobileExperiment or Android integration.

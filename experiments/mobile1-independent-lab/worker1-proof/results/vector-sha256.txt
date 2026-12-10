@@ -1,0 +1,2 @@
+55c6fa086ac6ebea5836cfaa6942f7f76386ba54eb4e4e92295a39c612fa2402  /workspace/scratch/b9b3117aeee5/mobile1-work-next/기준판/모바일1/test-vectors/bitcoin/mainnet-headers-836640-838662.hex
+de41296be64ccd3068da709de7aa27d8de8dd74e371f3f07f84a3fb4d1d3b556  /workspace/scratch/b9b3117aeee5/mobile1-work-next/기준판/모바일1/test-vectors/bitcoin/index.json
