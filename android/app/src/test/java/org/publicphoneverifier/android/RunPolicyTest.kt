@@ -26,9 +26,9 @@ class RunPolicyTest {
         val constraints = listOf(PeriodicNodeWork.periodicRequest().workSpec.constraints,
             NowNodeWork.oneTimeRequest().workSpec.constraints)
         constraints.forEach {
-            assertFalse(it.requiresCharging)
-            assertTrue(it.requiresBatteryNotLow)
-            assertEquals(NetworkType.UNMETERED, it.requiredNetworkType)
+            assertFalse(it.requiresCharging())
+            assertTrue(it.requiresBatteryNotLow())
+            assertEquals(NetworkType.UNMETERED, it.getRequiredNetworkType())
         }
     }
 
