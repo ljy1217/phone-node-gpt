@@ -33,7 +33,8 @@ class SharedRequestManager<T>(
         val result = CompletableFuture<T>()
         val participants = linkedSetOf<Long>()
         val controls = linkedMapOf<Long, RunControl>()
-        val networkAccountingParticipants = linkedSetOf<Long>()
+        val accountedAttempts = linkedMapOf<Long, Int>()
+        val accountedBytes = linkedMapOf<Long, Long>()
         var started = false
         var reservedBytes = 0L
     }
@@ -41,8 +42,7 @@ class SharedRequestManager<T>(
     inner class Lease internal constructor(
         internal val key: RequestKey,
         internal val id: Long,
-        internal val entryRef: Entry<T>,
-        val isAccountedBySharedNetwork: Boolean
+        internal val entryRef: Entry<T>
     ) : AutoCloseable {
         @Volatile var isProducer = false
             private set
@@ -82,12 +82,12 @@ class SharedRequestManager<T>(
             if (entries.size >= maxConcurrentRequests) throw RunLimitException("SHARED_REQUEST_CONCURRENCY_LIMIT_EXCEEDED")
             Entry(cancelUnderlying).also { entries[key] = it }
         }
-        val isAccountedBySharedNetwork = participantControl != null && !entry.started
-        val lease = Lease(key, nextId.getAndIncrement(), entry, isAccountedBySharedNetwork)
+        val lease = Lease(key, nextId.getAndIncrement(), entry)
         entry.participants.add(lease.id)
         participantControl?.let {
             entry.controls[lease.id] = it
-            if (isAccountedBySharedNetwork) entry.networkAccountingParticipants.add(lease.id)
+            entry.accountedAttempts[lease.id] = 0
+            entry.accountedBytes[lease.id] = 0L
         }
         lease
     }
@@ -99,10 +99,28 @@ class SharedRequestManager<T>(
         entry.controls.values.toList()
     }
 
-    fun networkAccountingControls(lease: Lease): List<RunControl> = synchronized(lock) {
-        val entry = entries[lease.key] ?: return@synchronized emptyList()
-        if (entry !== lease.entryRef) return@synchronized emptyList()
-        entry.networkAccountingParticipants.mapNotNull(entry.controls::get)
+    fun recordNetworkAttempt(lease: Lease, control: RunControl) = synchronized(lock) {
+        val entry = entries[lease.key] ?: return@synchronized
+        if (entry !== lease.entryRef) return@synchronized
+        entry.controls.filterValues { it === control }.keys.forEach { id ->
+            entry.accountedAttempts[id] = (entry.accountedAttempts[id] ?: 0) + 1
+        }
+    }
+
+    fun recordNetworkBytes(lease: Lease, control: RunControl, bytes: Long) = synchronized(lock) {
+        val entry = entries[lease.key] ?: return@synchronized
+        if (entry !== lease.entryRef) return@synchronized
+        entry.controls.filterValues { it === control }.keys.forEach { id ->
+            entry.accountedBytes[id] = Math.addExact(entry.accountedBytes[id] ?: 0L, bytes)
+        }
+    }
+
+    fun accountingShortfall(lease: Lease, totalAttempts: Int, totalBytes: Long): Pair<Int, Long> = synchronized(lock) {
+        val entry = entries[lease.key] ?: throw CancellationException("SHARED_REQUEST_EXPIRED")
+        check(entry === lease.entryRef) { "SHARED_REQUEST_EXPIRED" }
+        val attempts = entry.accountedAttempts[lease.id] ?: 0
+        val bytes = entry.accountedBytes[lease.id] ?: 0L
+        (totalAttempts - attempts).coerceAtLeast(0) to (totalBytes - bytes).coerceAtLeast(0L)
     }
 
     /** Compatibility operation for explicit completion; failed results are never cached. */
@@ -131,14 +149,16 @@ class SharedRequestManager<T>(
 
     private fun executeLease(lease: Lease, checkActive: () -> Unit, remainingMillis: () -> Long, action: () -> T): T {
         val entry: Entry<T>
+        var runAction = false
         synchronized(lock) {
             entry = activeEntry(lease)
             if (!entry.started) {
                 entry.started = true
                 lease.markProducer()
+                runAction = true
             }
         }
-        if (lease.producer) {
+        if (runAction) {
             try {
                 val value = action()
                 entry.result.complete(value)
@@ -177,7 +197,8 @@ class SharedRequestManager<T>(
             val entry = entries[lease.key] ?: return
             entry.participants.remove(lease.id)
             entry.controls.remove(lease.id)
-            entry.networkAccountingParticipants.remove(lease.id)
+            entry.accountedAttempts.remove(lease.id)
+            entry.accountedBytes.remove(lease.id)
             if (entry.participants.isEmpty()) {
                 if (!entry.result.isDone) {
                     entry.result.completeExceptionally(CancellationException("SHARED_REQUEST_CANCELLED"))

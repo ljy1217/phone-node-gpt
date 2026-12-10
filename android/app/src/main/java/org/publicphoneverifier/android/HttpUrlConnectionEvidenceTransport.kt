@@ -29,10 +29,12 @@ internal class HttpUrlConnectionEvidenceTransport(
             val result = lease.execute(control::checkActive, control::remainingMillis) {
                 exchangeNetwork(source, request, SharedNetworkRunControl(sharedRequests, lease, key, control), lease::reserveBytes)
             }
-            if (!lease.isProducer && !lease.isAccountedBySharedNetwork) {
-                // Each verification run retains its own bounded usage ledger even though the socket was shared.
-                control.reserveAttempt(0)
-                control.recordReceived(result.payloadBytesReceived)
+            if (!lease.isProducer) {
+                // Late joiners receive the shared result and account only bytes/attempts they did not observe live.
+                val (missingAttempts, missingBytes) = sharedRequests.accountingShortfall(lease, result.attempts,
+                    result.payloadBytesReceived)
+                repeat(missingAttempts) { control.reserveAttempt(0) }
+                if (missingBytes > 0) control.recordReceived(missingBytes)
             }
             return result
         } finally {
@@ -130,8 +132,14 @@ internal class HttpUrlConnectionEvidenceTransport(
         private fun active(): List<RunControl> = manager.activeControls(lease).filter { runCatching { it.checkActive() }.isSuccess }
         override fun checkActive() { if (active().isEmpty()) throw RunLimitException("RUN_CANCELLED") }
         override fun reserveRequest() = Unit
-        override fun reserveAttempt(sentBytes: Long) = account { it.reserveAttempt(sentBytes) }
-        override fun recordReceived(bytes: Long) = account { it.recordReceived(bytes) }
+        override fun reserveAttempt(sentBytes: Long) = account { control ->
+            control.reserveAttempt(sentBytes)
+            manager.recordNetworkAttempt(lease, control)
+        }
+        override fun recordReceived(bytes: Long) = account { control ->
+            control.recordReceived(bytes)
+            manager.recordNetworkBytes(lease, control, bytes)
+        }
         override fun remainingMillis(): Long = active().mapNotNull { runCatching { it.remainingMillis() }.getOrNull() }
             .minOrNull() ?: throw RunLimitException("RUN_CANCELLED")
         override fun cancel(reason: String) = manager.cancel(requestKey)
@@ -147,8 +155,7 @@ internal class HttpUrlConnectionEvidenceTransport(
         }
 
         private fun account(action: (RunControl) -> Unit) {
-            val controls = manager.networkAccountingControls(lease)
-                .filter { runCatching { it.checkActive() }.isSuccess }
+            val controls = active()
             if (controls.isEmpty()) throw RunLimitException("RUN_CANCELLED")
             var succeeded = false
             var firstFailure: Throwable? = null
