@@ -78,7 +78,13 @@ internal class NodeProfileStore(context: Context) {
         require(profile.trustConfirmed) { "START_POINT_NOT_USER_CONFIRMED" }
         require(update.chain == profile.chain && update.previous == profile.current) { "CHECKPOINT_UPDATE_PREVIOUS_MISMATCH" }
         require(comparator.compare(update.previous, update.candidate) == CheckpointOrder.AFTER) { "CHECKPOINT_UPDATE_NOT_FORWARD" }
-        val next = profile.copy(current = update.candidate)
+        val nextAnchor = if (profile.chain == ethereum.EthereumMobilePlugin.CHAIN) {
+            val nextPeriod = decodeEthereumPeriod(update.candidate.proofContext)
+            val trustedPeriod = decodeEthereumPeriod(profile.anchor.payload)
+            require(nextPeriod >= trustedPeriod) { "ETHEREUM_CHECKPOINT_PERIOD_ROLLBACK" }
+            TrustAnchor(profile.chain, update.candidate, "ethereum-verified-roll-forward", update.candidate.proofContext)
+        } else profile.anchor
+        val next = profile.copy(anchor = nextAnchor, current = update.candidate)
         val all = readAll().toMutableMap().apply { put(profileId, next) }
         writeAll(all, profileId)
         return next
@@ -179,6 +185,12 @@ internal class NodeProfileStore(context: Context) {
         val output = file.startWrite()
         try { output.write(bytes); output.fd.sync(); file.finishWrite(output) }
         catch (t: Throwable) { file.failWrite(output); throw t }
+    }
+
+    private fun decodeEthereumPeriod(bytes: ByteArray): Long {
+        require(bytes.size == java.lang.Long.BYTES) { "ETHEREUM_CHECKPOINT_PERIOD_CONTEXT_INVALID" }
+        return java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.BIG_ENDIAN).long
+            .also { require(it >= 0) { "ETHEREUM_CHECKPOINT_PERIOD_CONTEXT_INVALID" } }
     }
 
     private fun encode(p: MobileNodeProfile) = JSONObject()

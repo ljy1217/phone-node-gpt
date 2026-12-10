@@ -18,6 +18,7 @@ internal data class EthereumSettings(
     val operators: List<String>,
     val checkpointRoot: String,
     val checkpointPeriod: Long,
+    val checkpointSlot: Long = -1L,
 )
 
 internal object EthereumPreferences {
@@ -30,10 +31,11 @@ internal object EthereumPreferences {
             listOf(prefs.getString("operator1", "")!!, prefs.getString("operator2", "")!!),
             prefs.getString("checkpointRoot", "")!!,
             prefs.getLong("checkpointPeriod", -1L),
+            prefs.getLong("checkpointSlot", -1L),
         )
     }
 
-    fun save(context: Context, endpoints: List<String>, operators: List<String>, root: String, period: String) {
+    fun save(context: Context, endpoints: List<String>, operators: List<String>, root: String, period: String, slot: String = "") {
         require(endpoints.size == 2 && endpoints.distinct().size == 2 && endpoints.all(::validHttps)) { "TWO_DISTINCT_BEACON_HTTPS_ENDPOINTS_REQUIRED" }
         require(operators.size == 2 && operators.all { it.trim().matches(Regex("[A-Za-z0-9._-]{2,64}")) } &&
             operators.map { it.lowercase() }.distinct().size == 2) { "TWO_DISTINCT_BEACON_OPERATOR_IDS_REQUIRED" }
@@ -41,6 +43,10 @@ internal object EthereumPreferences {
         require(normalizedRoot.matches(Regex("[0-9a-f]{64}"))) { "ETHEREUM_CHECKPOINT_ROOT_INVALID" }
         val normalizedPeriod = period.trim().toLongOrNull() ?: error("ETHEREUM_CHECKPOINT_PERIOD_INVALID")
         require(normalizedPeriod >= 0) { "ETHEREUM_CHECKPOINT_PERIOD_INVALID" }
+        val slotText = slot.trim()
+        val normalizedSlot = if (slotText.isEmpty()) -1L else slotText.toLongOrNull()
+            ?: error("ETHEREUM_CHECKPOINT_SLOT_INVALID")
+        require(normalizedSlot >= -1L) { "ETHEREUM_CHECKPOINT_SLOT_INVALID" }
         EthereumCheckpointStore(context).existingOrNull()?.let { current ->
             require(normalizedRoot == current.root && normalizedPeriod == current.period) { "ETHEREUM_CHECKPOINT_CHANGE_REQUIRES_VERIFIED_ADVANCE" }
         }
@@ -51,13 +57,15 @@ internal object EthereumPreferences {
             .putString("operator2", operators[1].trim())
             .putString("checkpointRoot", normalizedRoot)
             .putLong("checkpointPeriod", normalizedPeriod)
+            .putLong("checkpointSlot", normalizedSlot)
             .apply()
     }
 
-    fun saveVerifiedCheckpoint(context: Context, root: String, period: Long) {
+    fun saveVerifiedCheckpoint(context: Context, root: String, period: Long, slot: Long = -1L) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("checkpointRoot", root.removePrefix("0x").lowercase())
-            .putLong("checkpointPeriod", period).apply()
+            .putLong("checkpointPeriod", period)
+            .putLong("checkpointSlot", slot).apply()
     }
 
     private fun validHttps(value: String) = runCatching {

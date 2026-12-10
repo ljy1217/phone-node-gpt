@@ -124,7 +124,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
                 } else {
                     val candidate = live.ethereumCandidate ?: error("ETHEREUM_CHECKPOINT_CANDIDATE_MISSING")
                     val updated = live.ethereumStore!!.advance(candidate)
-                    EthereumPreferences.saveVerifiedCheckpoint(applicationContext, updated.root, updated.period)
+                    EthereumPreferences.saveVerifiedCheckpoint(applicationContext, updated.root, updated.period, updated.slot)
                     "이더리움 라이트 클라이언트 확정 검증 완료 period=${updated.period}"
                 }
                 result(prefs, chain, "확인 완료", checkpointText, keyInfo.hardware, count,
@@ -244,7 +244,14 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
                 return finishMobileRuntime(prefs, "UNAVAILABLE", "VERIFIED_RECORD_READBACK_INVALID", result.proofStatus?.name, "REJECTED", result.receivedBytes)
             val update = approvedUpdate
             if (update != null) {
-                runCatching { profiles.advance(profileId, update, plugin.descriptor.checkpointComparator) }
+                runCatching {
+                    profiles.advance(profileId, update, plugin.descriptor.checkpointComparator)
+                    if (profile.chain == ethereum.EthereumMobilePlugin.CHAIN) {
+                        val period = java.nio.ByteBuffer.wrap(update.candidate.proofContext).long
+                        EthereumPreferences.saveVerifiedCheckpoint(applicationContext, update.candidate.blockId, period,
+                            update.candidate.position.toLong())
+                    }
+                }
                     .onFailure {
                         reason = "CHECKPOINT_COMMIT_PENDING_SIGNED_RECORD:${it.message ?: "invalid"}"
                         return finishMobileRuntime(prefs, "UNAVAILABLE", reason, result.proofStatus?.name, "COMMIT_PENDING", result.receivedBytes)

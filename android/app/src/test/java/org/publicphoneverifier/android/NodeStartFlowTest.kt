@@ -153,6 +153,60 @@ class NodeStartFlowTest {
         }
     }
 
+    @Test fun reviewedEthereumProfileConnectsAppStartToCommonRuntimePolicy() {
+        withStore { store ->
+            val root = "11".repeat(32)
+            val profile = EthereumProfileFactory.create(EthereumSettings(
+                listOf("https://ethereum-beacon-api.publicnode.com", "https://ethereum-beacon-api.stakely.io"),
+                listOf("publicnode", "stakely"), root, 1931, 15_818_818
+            )).copy(trustConfirmed = true)
+            assertEquals(2, profile.sources.size)
+            assertEquals(2, profile.sources.map { it.identity.operatorId }.distinct().size)
+            assertEquals(setOf("ethereum-mainnet"), profile.sources.mapNotNull { it.identity.networkGroup }.toSet())
+            assertTrue(profile.sources.all { it.identity.assurance == IdentityAssurance.CONFIGURED_REGISTRY })
+            store.put(profile, explicitTrustConfirmation = true)
+            val plugin = ethereum.EthereumMobilePlugin()
+            assertEquals(2, plugin.descriptor.sourcePolicy.minSuccessfulSources)
+            assertEquals(2, plugin.descriptor.sourcePolicy.minConfiguredOperatorGroups)
+            assertEquals(1, plugin.descriptor.sourcePolicy.minConfiguredNetworkGroups)
+            val controller = MobileNodeController(store, MobileProviderRegistry(listOf(plugin), transport()))
+            assertNull("official two-operator profile should pass app preflight", controller.preflight(profile.profileId))
+        }
+    }
+
+    @Test fun ethereumProfileDoesNotTrustAnOperatorLabelForAnUnknownEndpoint() {
+        try {
+            EthereumProfileFactory.create(EthereumSettings(
+                listOf("https://ethereum-beacon-api.publicnode.com", "https://attacker.example"),
+                listOf("publicnode", "stakely"), "11".repeat(32), 1931, 15_818_818
+            ))
+            fail("unregistered endpoint must not be elevated to configured registry")
+        } catch (e: IllegalStateException) {
+            assertEquals("ETHEREUM_BEACON_OPERATOR_NOT_IN_APP_REGISTRY", e.message)
+        }
+    }
+
+    @Test fun verifiedEthereumAdvanceRollsTheTrustBootstrapForwardWithoutRollback() {
+        withStore { store ->
+            val period = 1931L
+            val anchorProfile = EthereumProfileFactory.create(EthereumSettings(
+                listOf("https://ethereum-beacon-api.publicnode.com", "https://ethereum-beacon-api.stakely.io"),
+                listOf("publicnode", "stakely"), "22".repeat(32), period, 15_818_818
+            )).copy(trustConfirmed = true)
+            store.put(anchorProfile, explicitTrustConfirmation = true)
+            val old = anchorProfile.current
+            val periodContext = java.nio.ByteBuffer.allocate(8).putLong(period).array()
+            val candidate = ChainCheckpoint(old.chain, "15818819", "33".repeat(32), periodContext)
+            val update = core.VerifiedCheckpointUpdate.issue(old.chain, old, candidate, "44".repeat(32))
+            val advanced = store.advance(anchorProfile.profileId, update,
+                ethereum.EthereumMobilePlugin().descriptor.checkpointComparator)
+            assertEquals(candidate, advanced.current)
+            assertEquals(candidate, advanced.anchor.checkpoint)
+            assertEquals("ethereum-verified-roll-forward", advanced.anchor.anchorId)
+            assertEquals(period, java.nio.ByteBuffer.wrap(advanced.anchor.payload).long)
+        }
+    }
+
     @Test fun policyPreflightDoesNotClaimOsOrScreenOffExecutionIsGuaranteed() {
         withStore { store ->
             store.put(profile(), explicitTrustConfirmation = true)

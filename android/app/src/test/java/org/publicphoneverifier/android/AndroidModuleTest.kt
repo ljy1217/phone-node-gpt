@@ -148,12 +148,13 @@ class AndroidModuleTest {
         val context: Context = RuntimeEnvironment.getApplication()
         val root = "a".repeat(64)
         EthereumPreferences.save(context,
-            listOf("https://beacon-a.example", "https://beacon-b.example"), listOf("operator-a", "operator-b"), root, "12")
+            listOf("https://beacon-a.example", "https://beacon-b.example"), listOf("operator-a", "operator-b"), root, "12", "384")
         val loaded = EthereumPreferences.load(context)
         assertEquals(listOf("https://beacon-a.example", "https://beacon-b.example"), loaded.endpoints)
         assertEquals(listOf("operator-a", "operator-b"), loaded.operators)
         assertEquals(root, loaded.checkpointRoot)
         assertEquals(12L, loaded.checkpointPeriod)
+        assertEquals(384L, loaded.checkpointSlot)
         assertFailsWithMessage("TWO_DISTINCT_BEACON_OPERATOR_IDS_REQUIRED") {
             EthereumPreferences.save(context, loaded.endpoints, listOf("same", "same"), root, "12")
         }

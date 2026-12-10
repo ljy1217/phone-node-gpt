@@ -52,6 +52,7 @@ class StatusActivity : Activity() {
     private lateinit var operator2: EditText
     private lateinit var ethereumRoot: EditText
     private lateinit var ethereumPeriod: EditText
+    private lateinit var ethereumSlot: EditText
     private val fileRequest = 442
     private val profileRequest = 443
 
@@ -149,19 +150,20 @@ class StatusActivity : Activity() {
 
         ethereumPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ethereumPanel.addView(TextView(this).apply {
-            text = "체크포인트 root와 period는 사용자가 직접 신뢰 기준을 입력합니다. 운영자 ID도 직접 확인해 입력하세요."
+            text = "신뢰 root·period·slot을 직접 입력합니다. 실행 출처는 앱의 고정 registry에서 PublicNode와 Stakely만 확인합니다."
             textSize = 14f
         }, lp())
-        beacon1 = EditText(this).apply { hint = "Beacon API HTTPS 주소 1"; inputType = 33 }
-        beacon2 = EditText(this).apply { hint = "Beacon API HTTPS 주소 2"; inputType = 33 }
-        operator1 = EditText(this).apply { hint = "출처 운영자 식별 1"; inputType = 1 }
-        operator2 = EditText(this).apply { hint = "출처 운영자 식별 2"; inputType = 1 }
+        beacon1 = EditText(this).apply { hint = "https://ethereum-beacon-api.publicnode.com"; inputType = 33 }
+        beacon2 = EditText(this).apply { hint = "https://ethereum-beacon-api.stakely.io"; inputType = 33 }
+        operator1 = EditText(this).apply { hint = "출처 운영자 ID: publicnode"; inputType = 1 }
+        operator2 = EditText(this).apply { hint = "출처 운영자 ID: stakely"; inputType = 1 }
         ethereumRoot = EditText(this).apply { hint = "신뢰 finalized block root (64자리 hex)"; inputType = 33 }
         ethereumPeriod = EditText(this).apply { hint = "신뢰 sync committee period"; inputType = 2 }
+        ethereumSlot = EditText(this).apply { hint = "신뢰 finalized block slot"; inputType = 2 }
         ethereumPanel.addView(beacon1, lp()); ethereumPanel.addView(beacon2, lp())
         ethereumPanel.addView(operator1, lp()); ethereumPanel.addView(operator2, lp())
-        ethereumPanel.addView(ethereumRoot, lp()); ethereumPanel.addView(ethereumPeriod, lp())
-        ethereumPanel.addView(Button(this).apply { text = "이더리움 설정 저장"; setOnClickListener { saveEthereumSettings() } }, lp())
+        ethereumPanel.addView(ethereumRoot, lp()); ethereumPanel.addView(ethereumPeriod, lp()); ethereumPanel.addView(ethereumSlot, lp())
+        ethereumPanel.addView(Button(this).apply { text = "이더리움 검증 프로필 만들기"; setOnClickListener { saveEthereumSettings() } }, lp())
         advanced.addView(ethereumPanel, lp())
 
         solanaPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -189,9 +191,12 @@ class StatusActivity : Activity() {
         source1.setText(settings.sources[0]); source2.setText(settings.sources[1])
         checkpointHeight.setText(settings.checkpoint.height.toString()); checkpointHash.setText(settings.checkpoint.hash)
         val ethSettings = EthereumPreferences.load(this)
-        beacon1.setText(ethSettings.endpoints[0]); beacon2.setText(ethSettings.endpoints[1])
-        operator1.setText(ethSettings.operators[0]); operator2.setText(ethSettings.operators[1])
+        beacon1.setText(ethSettings.endpoints[0].ifBlank { "https://ethereum-beacon-api.publicnode.com" })
+        beacon2.setText(ethSettings.endpoints[1].ifBlank { "https://ethereum-beacon-api.stakely.io" })
+        operator1.setText(ethSettings.operators[0].ifBlank { "publicnode" })
+        operator2.setText(ethSettings.operators[1].ifBlank { "stakely" })
         ethereumRoot.setText(ethSettings.checkpointRoot); ethereumPeriod.setText(if (ethSettings.checkpointPeriod >= 0) ethSettings.checkpointPeriod.toString() else "")
+        ethereumSlot.setText(if (ethSettings.checkpointSlot >= 0) ethSettings.checkpointSlot.toString() else "")
         val choice = NodePreferences.chain(this)
         bitcoinRadio.isChecked = choice == ChainChoice.BITCOIN
         ethereumRadio.isChecked = choice == ChainChoice.ETHEREUM
@@ -226,13 +231,24 @@ class StatusActivity : Activity() {
 
     private fun saveEthereumSettings() = runCatching {
         saveEthereumSettingsOrThrow()
-        toast("이더리움 체크포인트와 출처 설정을 저장했습니다")
-        refresh()
-    }.onFailure { toast(it.message ?: "설정 저장 실패") }
+        val profile = EthereumProfileFactory.create(EthereumPreferences.load(this))
+        val sourceSummary = profile.sources.joinToString("\n") { "${it.identity.operatorId}: ${it.route}" }
+        val checkpoint = profile.anchor.checkpoint
+        val message = "체인: Ethereum Mainnet\n체크포인트 slot: ${checkpoint.position}\n확정 root: ${checkpoint.blockId}\nsync committee period: ${ethereumPeriod.text}\n\n앱 registry가 식별한 공개 출처:\n$sourceSummary\n\n출처 운영자 확인은 HTTP 통신 경로의 식별이며, 서명·Merkle 증거는 휴대폰에서 별도로 검증합니다. 입력한 체크포인트를 신뢰 시작점으로 선택하면 되돌아갈 수 없습니다. 직접 대조한 경우에만 계속하세요."
+        AlertDialog.Builder(this).setTitle("신뢰 시작점 확인")
+            .setMessage(message)
+            .setNegativeButton("취소", null)
+            .setPositiveButton("확인하고 실행 프로필 저장") { _, _ -> runCatching {
+                NodeProfileStore(this).put(profile.copy(trustConfirmed = true), explicitTrustConfirmation = true)
+                NodePreferences.saveChain(this, ChainChoice.ETHEREUM)
+            }.onSuccess { toast("이더리움 프로필을 공통 검증 엔진에 등록했습니다"); refresh() }
+                .onFailure { toast(it.message ?: "프로필 저장 실패") } }
+            .show()
+    }.onFailure { toast(it.message ?: "설정 또는 체크포인트 오류") }
 
     private fun saveEthereumSettingsOrThrow() = EthereumPreferences.save(this,
         listOf(beacon1.text.toString(), beacon2.text.toString()), listOf(operator1.text.toString(), operator2.text.toString()),
-        ethereumRoot.text.toString(), ethereumPeriod.text.toString())
+        ethereumRoot.text.toString(), ethereumPeriod.text.toString(), ethereumSlot.text.toString())
 
     private fun chooseMobileProfile() {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE), profileRequest)
@@ -304,7 +320,9 @@ class StatusActivity : Activity() {
         }
         val trustCheckpoint = when (activeChain) {
             ChainChoice.BITCOIN -> runCatching { CheckpointStore(this).getOrCreateDefault().let { "${it.height} ${it.hash}" } }.getOrDefault("없음")
-            ChainChoice.ETHEREUM -> runCatching { EthereumCheckpointStore(this).existingOrNull()?.let { "period=${it.period} slot=${it.slot} root=${it.root}" } ?: "설정 전" }.getOrDefault("설정 전")
+            ChainChoice.ETHEREUM -> selectedProfile?.takeIf { it.chain == ethereum.EthereumMobilePlugin.CHAIN }?.let {
+                "period=${runCatching { java.nio.ByteBuffer.wrap(it.anchor.payload).long }.getOrDefault(-1L)} slot=${it.current.position} root=${it.current.blockId}"
+            } ?: runCatching { EthereumCheckpointStore(this).existingOrNull()?.let { "period=${it.period} slot=${it.slot} root=${it.root}" } ?: "설정 전" }.getOrDefault("설정 전")
             ChainChoice.SOLANA_COMPAT -> "Alpenglow 체크포인트 미지원"
         }
         val confirmedHeight = p.getLong("lastConfirmedHeight", -1L).takeIf { it >= 0 }?.toString() ?: "실제 확인 기록 없음"

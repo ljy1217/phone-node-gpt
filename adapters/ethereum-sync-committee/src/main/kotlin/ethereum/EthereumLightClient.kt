@@ -70,6 +70,7 @@ data class EthereumLightClientConfig(
     val maxTotalResponseBytes: Long = HttpUrlConnectionBeaconTransport.MAX_RESPONSE_BYTES.toLong(),
     val updateCount: Int = 128,
     val maxSignatureAgeSlots: Long = 8_192,
+    val expectedCheckpointSlot: Long? = null,
 ) {
     val forkRules: List<EthereumForkRule> get() = EthereumMainnetForks.rules
 
@@ -82,6 +83,9 @@ data class EthereumLightClientConfig(
         require(maxTotalResponseBytes in 1..HttpUrlConnectionBeaconTransport.MAX_RESPONSE_BYTES.toLong()) { "BEACON_TOTAL_RESPONSE_LIMIT_INVALID" }
         require(updateCount in 1..128) { "BEACON_UPDATES_RANGE_INVALID" }
         require(maxSignatureAgeSlots in 1..8_192L) { "SIGNATURE_AGE_LIMIT_INVALID" }
+        require(expectedCheckpointSlot == null || (expectedCheckpointSlot >= 0 && periodAt(expectedCheckpointSlot) == checkpointPeriod)) {
+            "ETHEREUM_CHECKPOINT_SLOT_PERIOD_MISMATCH"
+        }
         require(forkRules.last().apiVersion == "fulu" && forkRules.first().activationEpoch == 0L &&
             forkRules.zipWithNext().all { (a, b) -> a.activationEpoch < b.activationEpoch } &&
             forkRules.all { it.forkVersion.size == 4 && it.currentCommitteeGindex > 1 && it.nextCommitteeGindex > 1 &&
@@ -164,6 +168,9 @@ class EthereumLiveLightClient(private val config: EthereumLightClientConfig, pri
         }
         val bootSlot = bootstrapBySource.first().second.header.slot
         require(bootSlot <= currentSlot) { "BOOTSTRAP_CHECKPOINT_IN_FUTURE" }
+        config.expectedCheckpointSlot?.let { expected ->
+            require(bootSlot == expected) { "BOOTSTRAP_CHECKPOINT_SLOT_MISMATCH" }
+        }
         require(bootstrapBySource.all { it.second.header.hashTreeRoot().contentEquals(bootstrapBySource.first().second.header.hashTreeRoot()) }) {
             "BEACON_BOOTSTRAP_HEADER_MISMATCH"
         }

@@ -20,7 +20,8 @@ class EthereumMobilePlugin(
                 else when { b < a -> CheckpointOrder.BEFORE; b > a -> CheckpointOrder.AFTER; else -> CheckpointOrder.EQUAL }
             }
         },
-        SourcePolicy(minSuccessfulSources = 2, minConfiguredOperatorGroups = 2, minConfiguredNetworkGroups = 2)
+        // Both sources must be independently configured operators on the same Ethereum network.
+        SourcePolicy(minSuccessfulSources = 2, minConfiguredOperatorGroups = 2, minConfiguredNetworkGroups = 1)
     )
 
     init { require(maxTotalResponseBytes in 1..HttpUrlConnectionBeaconTransport.MAX_RESPONSE_BYTES.toLong()) }
@@ -55,13 +56,12 @@ class EthereumMobilePlugin(
             "ETHEREUM_CURRENT_CHECKPOINT_CONFLICT"
         }
         val anchorPeriod = anchor.payload.toLongPayload("ETHEREUM_ANCHOR_PERIOD_INVALID")
-        require(EthereumLightClientConfig(apiSources, decodeRoot(anchor.checkpoint.blockId), anchorPeriod)
-            .periodAt(anchorSlot) == anchorPeriod) { "ETHEREUM_ANCHOR_PERIOD_SLOT_MISMATCH" }
         val config = EthereumLightClientConfig(
             apiSources,
             decodeRoot(anchor.checkpoint.blockId),
             anchorPeriod,
-            maxTotalResponseBytes = maxTotalResponseBytes
+            maxTotalResponseBytes = maxTotalResponseBytes,
+            expectedCheckpointSlot = anchorSlot,
         )
         val sourceByHost = sources.associateBy { URI(it.route).host.lowercase() }
         val beaconTransport = BeaconHttpTransport { url, beaconControl, maxBytes ->
