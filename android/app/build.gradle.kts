@@ -50,8 +50,3 @@ tasks.named("preBuild").configure {
     dependsOn(copyAuthoritativeFixtures)
 }
 
-// Keep Android JVM tests pointed at the repository's one authoritative
-// test-vectors/ directory.
-tasks.withType<Test>().configureEach {
-    workingDir = rootProject.projectDir.parentFile
-}
