@@ -17,6 +17,7 @@ internal object VerificationRunState {
     private const val KEY_PROFILE_ID = "mobileRuntimeProfileId"
     private const val KEY_STATUS = "mobileRuntimeStatus"
     private const val KEY_REASON = "mobileReason"
+    private const val WORK_TAG_PREFIX = "mobile-run-generation:"
 
     private val lock = Any()
 
@@ -31,6 +32,7 @@ internal object VerificationRunState {
 
     fun newGeneration(): String = UUID.randomUUID().toString()
     fun newExecutionId(): String = UUID.randomUUID().toString()
+    fun workTag(generation: String): String = WORK_TAG_PREFIX + generation
 
     /** Immediately makes old results ineligible for display, before asynchronous preflight. */
     fun prepare(prefs: SharedPreferences, generation: String) = synchronized(lock) {
