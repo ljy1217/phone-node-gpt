@@ -202,7 +202,7 @@ class SharedRequestManager<T>(
             if (entry.participants.isEmpty()) {
                 if (!entry.result.isDone) {
                     entry.result.completeExceptionally(CancellationException("SHARED_REQUEST_CANCELLED"))
-                    cancel = entry.cancelUnderlying
+                    cancel = if (entry.started) entry.cancelUnderlying else null
                 }
                 bytesReserved -= entry.reservedBytes
                 entries.remove(lease.key)

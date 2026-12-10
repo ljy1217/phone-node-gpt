@@ -53,13 +53,13 @@ class SharedRequestManagerTest {
         one.close()
         assertEquals(0, cancelled.get())
         val third = manager.acquire(key())
-        assertEquals(1, third.execute({}, { 1000 }) { third.reserveBytes(8); byteArrayOf(1, 2) }.size)
+        assertEquals(2, third.execute({}, { 1000 }) { third.reserveBytes(8); byteArrayOf(1, 2) }.size)
         two.close(); third.close()
         assertEquals(0L, manager.reservedByteCount())
 
         val all = manager.acquire(key("provider-b"), cancelUnderlying = { cancelled.incrementAndGet() })
         all.close()
-        assertEquals(1, cancelled.get())
+        assertEquals(0, cancelled.get())
         assertEquals(0, manager.activeRequestCount())
     }
 
@@ -83,11 +83,19 @@ class SharedRequestManagerTest {
         val cancelled = AtomicInteger()
         val one = manager.acquire(key(), cancelUnderlying = { cancelled.incrementAndGet() })
         val two = manager.acquire(key())
+        val started = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        val pool = Executors.newSingleThreadExecutor()
+        val future = pool.submit<String> { one.execute({}, { 5_000 }) { started.countDown(); finish.await(); "late" } }
+        assertTrue(started.await(2, TimeUnit.SECONDS))
         manager.cancel(key())
         assertEquals(1, cancelled.get())
         assertEquals(0, manager.activeRequestCount())
         assertFails { two.execute({}, { 1000 }) { "must not run" } }
+        finish.countDown()
+        assertFails { future.get(2, TimeUnit.SECONDS) }
         one.close(); two.close()
+        pool.shutdownNow()
         assertEquals(0L, manager.reservedByteCount())
     }
 
