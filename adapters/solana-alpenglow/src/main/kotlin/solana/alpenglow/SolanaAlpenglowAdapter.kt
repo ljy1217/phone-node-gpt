@@ -3,6 +3,7 @@ package solana.alpenglow
 import core.*
 import java.math.BigInteger
 import java.net.URI
+import kotlin.math.min
 
 class SolanaAlpenglowAdapter(
     private val config: SolanaAlpenglowConfig,
