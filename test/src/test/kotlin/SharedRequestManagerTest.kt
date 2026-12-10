@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertTrue
 
 class SharedRequestManagerTest {
     private fun key(provider: String = "provider-a", op: String = "height/10") = RequestKey(
