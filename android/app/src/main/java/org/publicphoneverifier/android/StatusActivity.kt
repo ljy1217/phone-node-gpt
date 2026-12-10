@@ -22,6 +22,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
@@ -68,6 +70,22 @@ class StatusActivity : Activity() {
     }
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var workInfos: List<WorkInfo> = emptyList()
+    private var observedWork: LiveData<List<WorkInfo>>? = null
+    private val workObserver = Observer<List<WorkInfo>> { infos ->
+        workInfos = infos.orEmpty()
+        val prefs = getSharedPreferences("node_status_v1", MODE_PRIVATE)
+        val run = VerificationRunState.snapshot(prefs)
+        val currentWork = run.generation?.let { generation ->
+            workInfos.firstOrNull { it.tags.contains(VerificationRunState.workTag(generation)) }
+        }
+        if (run.generation != null && currentWork?.state == WorkInfo.State.CANCELLED &&
+            run.cancelState == "CANCEL_REQUESTED") {
+            VerificationRunState.completeCancellation(prefs, run.generation, reason = "WORK_CANCELLED")
+        } else if (run.generation != null && currentWork?.state == WorkInfo.State.FAILED) {
+            VerificationRunState.failFromWorkManager(prefs, run.generation, "WORKMANAGER_FAILED")
+        }
+        refresh()
+    }
     @Volatile private var startPending = false
     private var refreshSequence = 0L
 
@@ -229,23 +247,9 @@ class StatusActivity : Activity() {
         setContentView(scroll)
         WindowInsetPolicy.install(scroll)
         updateChainPanel(choice)
-        WorkManager.getInstance(applicationContext)
+        observedWork = WorkManager.getInstance(applicationContext)
             .getWorkInfosForUniqueWorkLiveData(MOBILE_WORK_NAME)
-            .observe(this) { infos ->
-                workInfos = infos.orEmpty()
-                val prefs = getSharedPreferences("node_status_v1", MODE_PRIVATE)
-                val run = VerificationRunState.snapshot(prefs)
-                val currentWork = run.generation?.let { generation ->
-                    workInfos.firstOrNull { it.inputData.getString(VerificationRunState.INPUT_GENERATION) == generation }
-                }
-                if (run.generation != null && currentWork?.state == WorkInfo.State.CANCELLED &&
-                    run.cancelState == "CANCEL_REQUESTED") {
-                    VerificationRunState.completeCancellation(prefs, run.generation, reason = "WORK_CANCELLED")
-                } else if (run.generation != null && currentWork?.state == WorkInfo.State.FAILED) {
-                    VerificationRunState.failFromWorkManager(prefs, run.generation, "WORKMANAGER_FAILED")
-                }
-                refresh()
-            }
+            .also { it.observeForever(workObserver) }
         refresh()
     }
 
@@ -255,6 +259,8 @@ class StatusActivity : Activity() {
         documentExecutor.shutdownNow()
         refreshSequence++
         screenExecutor.shutdown()
+        observedWork?.removeObserver(workObserver)
+        observedWork = null
         super.onDestroy()
     }
 
@@ -403,7 +409,7 @@ class StatusActivity : Activity() {
         val runtimeMatchesSelection = selectedProfile != null && selectedProfile.profileId == run.profileId &&
             run.generation != null
         val currentWork = run.generation?.let { generation ->
-            workInfos.firstOrNull { it.inputData.getString(VerificationRunState.INPUT_GENERATION) == generation }
+            workInfos.firstOrNull { it.tags.contains(VerificationRunState.workTag(generation)) }
         }
         val workActive = currentWork?.state in setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED)
         val runActive = run.status in setOf("STARTING", "QUEUED", "OS_DEFERRED", "RUNNING")
@@ -538,7 +544,7 @@ class StatusActivity : Activity() {
             .setInputData(workDataOf(
                 NodeWorker.INPUT_PROFILE_ID to profileId,
                 VerificationRunState.INPUT_GENERATION to generation
-            )).build()
+            )).addTag(VerificationRunState.workTag(generation)).build()
         manager.enqueueUniquePeriodicWork(MOBILE_WORK_NAME, ExistingPeriodicWorkPolicy.REPLACE, request)
         if (VerificationRunState.cancellationRequested(
                 getSharedPreferences("node_status_v1", MODE_PRIVATE), generation
