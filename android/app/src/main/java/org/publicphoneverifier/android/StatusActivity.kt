@@ -150,13 +150,13 @@ class StatusActivity : Activity() {
 
         ethereumPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ethereumPanel.addView(TextView(this).apply {
-            text = "신뢰 root·period·slot을 직접 입력합니다. 실행 출처는 앱의 고정 registry에서 PublicNode와 Stakely만 확인합니다."
+            text = "신뢰 root·period·slot을 직접 입력합니다. 실행 출처는 앱의 고정 registry에서 PublicNode와 ChainSafe Lodestar만 확인합니다."
             textSize = 14f
         }, lp())
         beacon1 = EditText(this).apply { hint = "https://ethereum-beacon-api.publicnode.com"; inputType = 33 }
-        beacon2 = EditText(this).apply { hint = "https://ethereum-beacon-api.stakely.io"; inputType = 33 }
+        beacon2 = EditText(this).apply { hint = "https://lodestar-mainnet.chainsafe.io"; inputType = 33 }
         operator1 = EditText(this).apply { hint = "출처 운영자 ID: publicnode"; inputType = 1 }
-        operator2 = EditText(this).apply { hint = "출처 운영자 ID: stakely"; inputType = 1 }
+        operator2 = EditText(this).apply { hint = "출처 운영자 ID: chainsafe"; inputType = 1 }
         ethereumRoot = EditText(this).apply { hint = "신뢰 finalized block root (64자리 hex)"; inputType = 33 }
         ethereumPeriod = EditText(this).apply { hint = "신뢰 sync committee period"; inputType = 2 }
         ethereumSlot = EditText(this).apply { hint = "신뢰 finalized block slot"; inputType = 2 }
@@ -192,9 +192,9 @@ class StatusActivity : Activity() {
         checkpointHeight.setText(settings.checkpoint.height.toString()); checkpointHash.setText(settings.checkpoint.hash)
         val ethSettings = EthereumPreferences.load(this)
         beacon1.setText(ethSettings.endpoints[0].ifBlank { "https://ethereum-beacon-api.publicnode.com" })
-        beacon2.setText(ethSettings.endpoints[1].ifBlank { "https://ethereum-beacon-api.stakely.io" })
+        beacon2.setText(ethSettings.endpoints[1].ifBlank { "https://lodestar-mainnet.chainsafe.io" })
         operator1.setText(ethSettings.operators[0].ifBlank { "publicnode" })
-        operator2.setText(ethSettings.operators[1].ifBlank { "stakely" })
+        operator2.setText(ethSettings.operators[1].ifBlank { "chainsafe" })
         ethereumRoot.setText(ethSettings.checkpointRoot); ethereumPeriod.setText(if (ethSettings.checkpointPeriod >= 0) ethSettings.checkpointPeriod.toString() else "")
         ethereumSlot.setText(if (ethSettings.checkpointSlot >= 0) ethSettings.checkpointSlot.toString() else "")
         val choice = NodePreferences.chain(this)

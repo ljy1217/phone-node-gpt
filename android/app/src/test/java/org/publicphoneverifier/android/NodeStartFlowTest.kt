@@ -157,8 +157,8 @@ class NodeStartFlowTest {
         withStore { store ->
             val root = "11".repeat(32)
             val profile = EthereumProfileFactory.create(EthereumSettings(
-                listOf("https://ethereum-beacon-api.publicnode.com", "https://ethereum-beacon-api.stakely.io"),
-                listOf("publicnode", "stakely"), root, 1931, 15_818_818
+                listOf("https://ethereum-beacon-api.publicnode.com", "https://lodestar-mainnet.chainsafe.io"),
+                listOf("publicnode", "chainsafe"), root, 1931, 15_818_818
             )).copy(trustConfirmed = true)
             assertEquals(2, profile.sources.size)
             assertEquals(2, profile.sources.map { it.identity.operatorId }.distinct().size)
@@ -178,7 +178,7 @@ class NodeStartFlowTest {
         try {
             EthereumProfileFactory.create(EthereumSettings(
                 listOf("https://ethereum-beacon-api.publicnode.com", "https://attacker.example"),
-                listOf("publicnode", "stakely"), "11".repeat(32), 1931, 15_818_818
+                listOf("publicnode", "chainsafe"), "11".repeat(32), 1931, 15_818_818
             ))
             fail("unregistered endpoint must not be elevated to configured registry")
         } catch (e: IllegalStateException) {
@@ -190,8 +190,8 @@ class NodeStartFlowTest {
         withStore { store ->
             val period = 1931L
             val anchorProfile = EthereumProfileFactory.create(EthereumSettings(
-                listOf("https://ethereum-beacon-api.publicnode.com", "https://ethereum-beacon-api.stakely.io"),
-                listOf("publicnode", "stakely"), "22".repeat(32), period, 15_818_818
+                listOf("https://ethereum-beacon-api.publicnode.com", "https://lodestar-mainnet.chainsafe.io"),
+                listOf("publicnode", "chainsafe"), "22".repeat(32), period, 15_818_818
             )).copy(trustConfirmed = true)
             store.put(anchorProfile, explicitTrustConfirmation = true)
             val old = anchorProfile.current

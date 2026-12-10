@@ -19,8 +19,8 @@ internal object EthereumProfileFactory {
         "ethereum-beacon-api.publicnode.com" to Provider(
             "ethereum-beacon-api.publicnode.com", "publicnode", "ethereum-publicnode-mainnet"
         ),
-        "ethereum-beacon-api.stakely.io" to Provider(
-            "ethereum-beacon-api.stakely.io", "stakely", "ethereum-stakely-mainnet"
+        "lodestar-mainnet.chainsafe.io" to Provider(
+            "lodestar-mainnet.chainsafe.io", "chainsafe", "ethereum-chainsafe-mainnet"
         ),
     )
 

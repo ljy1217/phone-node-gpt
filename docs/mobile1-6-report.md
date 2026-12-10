@@ -9,12 +9,12 @@
 ## 변경 내용
 
 - 이더리움 설정 화면에서 finalized root, sync committee period, block slot을 입력하고 앱의 신뢰 확인을 거쳐 실행 프로필을 만들 수 있게 했다.
-- 앱 registry는 PublicNode와 Stakely의 공식 Ethereum Beacon API 호스트만 각각 `publicnode`, `stakely` 운영자로 인식한다. 사용자가 임의로 쓴 운영자 이름은 등록 신뢰로 승격되지 않는다. 두 출처 모두 Ethereum Mainnet이어야 하므로 network group 기준은 1개이며, 독립 운영자 2곳과 성공 응답 2곳 조건은 그대로 유지한다.
+- 앱 registry는 PublicNode와 ChainSafe Lodestar의 고정 Beacon API 호스트만 각각 `publicnode`, `chainsafe` 서비스 운영자로 인식한다. 사용자가 임의로 쓴 운영자 이름은 등록 신뢰로 승격되지 않는다. 두 출처 모두 Ethereum Mainnet이어야 하므로 network group 기준은 1개이며, 서로 다른 두 운영자의 응답 조건은 유지한다. 조직/인프라의 실제 독립성은 암호학적으로 증명할 수 없으므로 registry 자체가 보증한다고 주장하지 않는다.
 - 실행 프로필은 기존 WorkManager → `NodeWorker` → `MobileRuntimeBindings` → `MobileVerifier` → `EthereumMobilePlugin` 경로를 사용한다. 별도 Ethereum 직접 실행 엔진은 이 경로에서 사용하지 않는다.
 - bootstrap 응답의 실제 slot이 사용자가 입력한 checkpoint slot과 다르면 거부하도록 했다.
 - 공통 엔진이 VERIFIED checkpoint update를 발급한 경우에만 Ethereum trust bootstrap root와 period를 그 확정점으로 전진시켜 다음 실행의 catch-up 양을 제한한다. 체크포인트 period rollback은 거부한다.
 
-출처 안내: https://ethereum.publicnode.com/ , https://stakely.io/web3-api-load-balancer/ethereum?type=beacon-api
+출처 안내: https://ethereum.publicnode.com/ , https://lodestar-mainnet.chainsafe.io/
 
 ## 시험
 
