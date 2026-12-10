@@ -78,9 +78,9 @@ class SharedRequestManager<T>(
         cancelUnderlying: () -> Unit = {},
         participantControl: RunControl? = null
     ): Lease = synchronized(lock) {
-        val entry = entries[key] ?: run {
+        val entry: Entry<T> = entries[key] ?: run {
             if (entries.size >= maxConcurrentRequests) throw RunLimitException("SHARED_REQUEST_CONCURRENCY_LIMIT_EXCEEDED")
-            Entry(cancelUnderlying).also { entries[key] = it }
+            Entry<T>(cancelUnderlying).also { created -> entries[key] = created }
         }
         val lease = Lease(key, nextId.getAndIncrement(), entry)
         entry.participants.add(lease.id)
