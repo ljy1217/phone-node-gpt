@@ -338,6 +338,8 @@ class StatusActivity : Activity() {
         val resultProfileId = p.getString("lastResultProfileId", "").orEmpty()
         val resultProfile = resultProfileId.takeIf { it.isNotBlank() }?.let { runCatching { profiles.get(it) }.getOrNull() }
         val resultMatchesSelection = selectedProfile != null && selectedProfile.profileId == resultProfileId
+        val runtimeProfileId = p.getString("mobileRuntimeProfileId", "").orEmpty()
+        val runtimeMatchesSelection = selectedProfile != null && selectedProfile.profileId == runtimeProfileId
         startNodeButton.isEnabled = selectedAvailable
         stopNodeButton.isEnabled = selectedProfile != null
         chainInfo.text = when {
@@ -356,7 +358,7 @@ class StatusActivity : Activity() {
         val confirmedHash = p.getString("lastConfirmedHash", "기록 없음")
         val daily = MeasurementJournal(this).daily()
         status.text = listOf(
-            "검증 상태   ${p.getString("mobileRuntimeStatus", "시작 전")}",
+            "검증 상태   ${if (runtimeMatchesSelection) p.getString("mobileRuntimeStatus", "시작 전") else "선택 프로필 상태 없음"}",
             "판정 결과   ${if (resultMatchesSelection) p.getString("proofStatus", "기록 없음") else "현재 선택 프로필의 검증 결과 없음"} · 출처 ${if (resultMatchesSelection) p.getString("sourcePolicyStatus", "기록 없음") else "기록 미연결"}",
             "결과 체인   ${if (resultMatchesSelection) selectedProfile!!.chain.chainId else resultProfile?.chain?.chainId?.let { "$it (현재 선택 프로필과 다름)" } ?: "선택 프로필 결과 없음"}",
             "최근 확정 높이   ${if (resultMatchesSelection) confirmedHeight else "현재 선택 프로필 결과 아님"}",
@@ -367,7 +369,7 @@ class StatusActivity : Activity() {
             "앱 추가 배터리 사용량   ${daily.additionalBatteryUseLabel}",
             "작업 전후 관측 잔량 변화 합   ${daily.observedBatteryLevelDeltaPercent}% (앱 소비량 아님)",
             "기기 키   ${p.getString("keyKind", "미생성")}",
-            "상태 설명   ${p.getString("mobileReason", "실행 기록 없음")}"
+            "상태 설명   ${if (runtimeMatchesSelection) p.getString("mobileReason", "실행 기록 없음") else "다른 프로필 실행 기록"}"
         ).joinToString("\n\n")
     }
 
@@ -399,6 +401,7 @@ class StatusActivity : Activity() {
             .putString("proofStatus", "NOT_RUN")
             .putString("sourcePolicyStatus", "NOT_RUN")
             .putString("chain", selected?.chain?.chainId ?: "")
+            .putString("mobileRuntimeProfileId", selected?.profileId ?: "")
             .putLong("lastAt", System.currentTimeMillis()).apply()
         refresh()
     }

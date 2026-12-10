@@ -200,7 +200,8 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         } else null
 
         prefs.edit().putString("mobileRuntimeStatus", "RUNNING").putString("mobileReason", "WORK_RUNNING")
-            .putString("chain", profile.chain.chainId).putLong("lastAt", System.currentTimeMillis()).apply()
+            .putString("mobileRuntimeProfileId", profileId).putString("chain", profile.chain.chainId)
+            .putLong("lastAt", System.currentTimeMillis()).apply()
         val boundedBudget = profile.budget.copy(
             deadlineMillis = minOf(profile.budget.deadlineMillis, RunPolicy.MAX_RUN_MS.toLong())
         )
@@ -293,6 +294,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         bytes: Long? = null
     ): Result {
         val editor = prefs.edit().putString("mobileRuntimeStatus", state).putString("mobileReason", reason)
+            .putString("mobileRuntimeProfileId", activeProfileId ?: "")
             .putString("lastResultProfileId", activeProfileId ?: "")
             .putString("proofStatus", proofStatus ?: "NOT_RUN")
             .putString("sourcePolicyStatus", sourcePolicyStatus ?: "NOT_RUN")
