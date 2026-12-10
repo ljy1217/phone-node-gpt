@@ -170,13 +170,12 @@ object BitcoinPowVerifier {
         val startHeight = height - RETARGET_INTERVAL
         val startBytes = retargetStartHeaders[startHeight] ?: error("RETARGET_CONTEXT_MISSING:$startHeight")
         val offset = startHeight - checkpointHeight
-        val parsedContext = if (offset >= 0 && offset < parsed.size.toLong())
-            parsed[offset.toInt()].takeIf { it.raw.contentEquals(startBytes) }
-        else null
-        val first = parsedContext ?: BitcoinHeader.fromBytes(startBytes)
-        // If this exact context was already processed earlier in this invocation, its PoW
-        // check is complete. An external context still receives an independent PoW check.
-        if (parsedContext == null) checkProofOfWorkFromParsedHash(first)
+        require(offset >= 0L) { "RETARGET_CONTEXT_BEFORE_TRUST_CHECKPOINT:$startHeight" }
+        require(offset < parsed.size.toLong()) { "RETARGET_CONTEXT_NOT_IN_VERIFIED_HEADERS:$startHeight" }
+        val first = parsed[offset.toInt()]
+        require(first.raw.contentEquals(startBytes)) { "RETARGET_CONTEXT_HEADER_MISMATCH:$startHeight" }
+        // The retarget reference must be the exact header already linked to the trusted
+        // checkpoint in this verification run. A standalone PoW-valid header is not an anchor.
         val actualSpan = (previous.timestamp - first.timestamp).coerceIn(MIN_TIMESPAN_SECONDS, MAX_TIMESPAN_SECONDS)
         val adjusted = previous.target.multiply(BigInteger.valueOf(actualSpan)).divide(BigInteger.valueOf(TARGET_TIMESPAN_SECONDS))
             .coerceAtMost(BitcoinHeader.POW_LIMIT)

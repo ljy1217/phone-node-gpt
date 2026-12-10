@@ -358,6 +358,37 @@ class NodeStartFlowTest {
         }
     }
 
+    @Test fun startingAgainClearsPreviousVerifiedResultForTheSameProfile() {
+        withStore { store ->
+            val context = RuntimeEnvironment.getApplication()
+            val prefs = context.getSharedPreferences("node_status_v1", Context.MODE_PRIVATE)
+            store.put(profile(), explicitTrustConfirmation = true)
+            prefs.edit().putString("lastResultProfileId", profileId())
+                .putString("mobileRuntimeProfileId", profileId())
+                .putString("mobileRuntimeStatus", "VERIFIED").putString("proofStatus", "VERIFIED")
+                .putString("sourcePolicyStatus", "ACCEPTED")
+                .putLong("lastConfirmedHeight", 1234L).putString("lastConfirmedHash", "old-root")
+                .putLong("lastBytesReceived", 456L).commit()
+            MobileRuntimeBindings.install(registry())
+            try {
+                val activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                allViews(activity.get().window.decorView).filterIsInstance<Button>()
+                    .single { it.text.toString() == "노드 시작" }.performClick()
+                assertFalse(prefs.contains("lastResultProfileId"))
+                assertFalse(prefs.contains("lastConfirmedHeight"))
+                assertFalse(prefs.contains("lastConfirmedHash"))
+                assertFalse(prefs.contains("lastBytesReceived"))
+                assertEquals("NOT_RUN", prefs.getString("proofStatus", null))
+                val text = allViews(activity.get().window.decorView).filterIsInstance<TextView>().mapNotNull { it.text?.toString() }
+                assertFalse(text.any { it.contains("1234") || it.contains("old-root") })
+                activity.pause().stop().destroy()
+            } finally {
+                MobileRuntimeBindings.install(MobileProviderRegistry())
+                prefs.edit().clear().commit()
+            }
+        }
+    }
+
     @Test fun profileReplacementCannotRollBackStoredCheckpoint() {
         withStore { store ->
             store.put(profile(), explicitTrustConfirmation = true)

@@ -114,7 +114,7 @@ class BitcoinPowTest {
         assertEquals(expectedDigest, assessment.evidenceDigest)
     }
 
-    @Test fun retargetContextMustBePresentAndRestartChunkCanReuseTrustedBoundaryContext() {
+    @Test fun retargetContextMustBePresentAndRestartChunkCannotReuseUnlinkedHistoricalContext() {
         val headers = mainnetHeaders()
         val initialHeight = 836_640L
         val checkpoint = BitcoinHeader.fromBytes(headers[0])
@@ -128,13 +128,29 @@ class BitcoinPowTest {
         val restartHeight = initialHeight + restartIndex
         val restartHeaders = headers.drop(restartIndex)
         val restartCheckpoint = BitcoinHeader.fromBytes(restartHeaders.first())
-        val resumed = BitcoinPowVerifier.verify(
-            restartHeaders,
-            restartHeight,
-            restartCheckpoint.hash,
-            mapOf(initialHeight to headers.first())
-        )
-        assertEquals(BitcoinHeader.fromBytes(headers.last()).hash, resumed.finalHeader.hash)
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            BitcoinPowVerifier.verify(
+                restartHeaders,
+                restartHeight,
+                restartCheckpoint.hash,
+                mapOf(initialHeight to headers.first())
+            )
+        }
+        assertTrue(failure.message.orEmpty().startsWith("RETARGET_CONTEXT_BEFORE_TRUST_CHECKPOINT:"))
+    }
+
+    @Test fun retargetRejectsPoWValidButUnlinkedReferenceHeader() {
+        val headers = mainnetHeaders()
+        val checkpointHeight = 836_640L
+        val checkpoint = BitcoinHeader.fromBytes(headers.first())
+        // Header 1 is a real, PoW-valid mainnet header, but it cannot stand in for
+        // the trusted checkpoint header at height 836,640.
+        BitcoinPowVerifier.checkProofOfWork(BitcoinHeader.fromBytes(headers[1]))
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            BitcoinPowVerifier.verify(headers, checkpointHeight, checkpoint.hash,
+                mapOf(checkpointHeight to headers[1]))
+        }
+        assertTrue(failure.message.orEmpty().startsWith("RETARGET_CONTEXT_HEADER_MISMATCH:"))
     }
 
     @Test fun rejectsCheckpointMutationAndReorgSplice() {

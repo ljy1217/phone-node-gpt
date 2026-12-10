@@ -392,10 +392,12 @@ class StatusActivity : Activity() {
     private fun startMobileNode() {
         val profiles = NodeProfileStore(this)
         val selected = runCatching { profiles.selected() }.getOrNull()
+        val statusPrefs = getSharedPreferences("node_status_v1", MODE_PRIVATE)
+        invalidatePreviousVerificationResult(statusPrefs)
         val decision = MobileNodeController(profiles, MobileRuntimeBindings.current(applicationContext)).start(
             selected?.profileId, MobileRuntimeReadinessProbe.current(this), ::enqueueMobileWork
         )
-        getSharedPreferences("node_status_v1", MODE_PRIVATE).edit()
+        statusPrefs.edit()
             .putString("mobileRuntimeStatus", decision.state.name)
             .putString("mobileReason", decision.reason)
             .putString("proofStatus", "NOT_RUN")

@@ -179,6 +179,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         profileRunLease = ProfileRunGate.tryAcquire()
         if (profileRunLease == null)
             return finishMobileRuntime(prefs, "UNAVAILABLE", "DUPLICATE_RUN_REJECTED", null, null)
+        invalidatePreviousVerificationResult(prefs)
         val profile = runCatching { profiles.get(profileId) }.getOrNull()
         if (profile == null || !profile.trustConfirmed)
             return finishMobileRuntime(prefs, "UNAVAILABLE", "TRUST_PROFILE_MISSING_OR_UNCONFIRMED", null, null)
@@ -286,7 +287,9 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
             result.proofStatus == ResultStatus.VERIFIED -> "NOT_ACCEPTED_OR_INSUFFICIENT"
             else -> "NOT_VERIFIED"
         }
-        return finishMobileRuntime(prefs, finalState, reason, result.proofStatus?.name, sourcePolicy, result.receivedBytes)
+        val confirmedCheckpoint = result.verifiedRecord?.verifiedCheckpoint.takeIf { finalState == "VERIFIED" }
+        return finishMobileRuntime(prefs, finalState, reason, result.proofStatus?.name, sourcePolicy,
+            result.receivedBytes, confirmedCheckpoint)
     }
 
     private fun finishMobileRuntime(
@@ -295,7 +298,8 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         reason: String,
         proofStatus: String?,
         sourcePolicyStatus: String?,
-        bytes: Long? = null
+        bytes: Long? = null,
+        confirmedCheckpoint: core.ChainCheckpoint? = null
     ): Result {
         val editor = prefs.edit().putString("mobileRuntimeStatus", state).putString("mobileReason", reason)
             .putString("mobileRuntimeProfileId", activeProfileId ?: "")
@@ -303,6 +307,11 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
             .putString("proofStatus", proofStatus ?: "NOT_RUN")
             .putString("sourcePolicyStatus", sourcePolicyStatus ?: "NOT_RUN")
             .putLong("lastAt", System.currentTimeMillis())
+            .remove("lastConfirmedHeight").remove("lastConfirmedHash").remove("lastBytesReceived")
+        if (confirmedCheckpoint != null) {
+            confirmedCheckpoint.position.toLongOrNull()?.let { editor.putLong("lastConfirmedHeight", it) }
+            editor.putString("lastConfirmedHash", confirmedCheckpoint.blockId)
+        }
         if (bytes != null) editor.putLong("lastBytesReceived", bytes)
         editor.apply()
         measurementStart?.let { start ->
