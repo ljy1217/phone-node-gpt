@@ -3,7 +3,6 @@ package org.publicphoneverifier.android
 import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +30,7 @@ class MeasurementJournalTest {
             val rows = journal.read()
             assertEquals(250L, rows[0].elapsedEndRealtimeMillis!! - rows[0].elapsedStartRealtimeMillis!!)
             assertEquals(-50L, rows[0].observedChargeCounterDeltaMicroAh)
-            assertNull(rows[1].observedChargeCounterDeltaMicroAh)
+            assertEquals(-25L, rows[1].observedChargeCounterDeltaMicroAh)
             val daily = journal.daily()
             val measuredDeltas = rows.mapNotNull { it.observedChargeCounterDeltaMicroAh }
             assertEquals(-75L, daily.observedChargeCounterDeltaMicroAh)
