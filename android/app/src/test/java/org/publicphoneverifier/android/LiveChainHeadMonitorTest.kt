@@ -18,7 +18,7 @@ class LiveChainHeadMonitorTest {
                 url.endsWith("/eth/v1/beacon/headers/finalized") ->
                     """{"data":{"root":"0x$root","header":{"message":{"slot":"200"}}}}""".toByteArray()
                 else -> error("Unexpected GET path")
-            },
+            } },
             post = { url, _ ->
                 require(url.startsWith("https://solana"))
                 """{"jsonrpc":"2.0","id":1,"result":300}""".toByteArray()
