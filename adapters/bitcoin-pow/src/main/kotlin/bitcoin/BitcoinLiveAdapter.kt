@@ -72,7 +72,10 @@ object UrlGetTransport : HttpGetTransport {
             uri.path.substringAfterLast('/').ifBlank { uri.path }, "$normalizedUrl|max=$maxBytes")
         val connectionRef = AtomicReference<HttpURLConnection?>()
         val cancelled = AtomicBoolean(false)
-        val lease = sharedRequests.acquire(key) { cancelled.set(true); connectionRef.getAndSet(null)?.disconnect() }
+        val lease = sharedRequests.acquire(key, cancelUnderlying = {
+            cancelled.set(true)
+            connectionRef.getAndSet(null)?.disconnect()
+        })
         try {
             return lease.execute(
                 checkActive = { checkNotCancelled() },
