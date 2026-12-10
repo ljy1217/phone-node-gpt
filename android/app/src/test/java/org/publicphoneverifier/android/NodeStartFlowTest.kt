@@ -326,6 +326,34 @@ class NodeStartFlowTest {
         assertEquals(1, control.usage().requests)
     }
 
+    @Test fun screenDoesNotAttributePreviousProfileResultToNewSelection() {
+        withStore { store ->
+            val context = RuntimeEnvironment.getApplication()
+            val prefs = context.getSharedPreferences("node_status_v1", Context.MODE_PRIVATE)
+            prefs.edit().clear().putString("lastResultProfileId", profileId())
+                .putString("mobileRuntimeStatus", "VERIFIED").putString("proofStatus", "VERIFIED")
+                .putString("sourcePolicyStatus", "ACCEPTED").commit()
+            store.put(profile(), explicitTrustConfirmation = true)
+            val otherChain = ChainRef("other-chain", "other-network")
+            val otherPoint = ChainCheckpoint(otherChain, "1", "other-block")
+            val other = MobileNodeProfile(NodeProfileStore.profileId(otherChain),
+                TrustAnchor(otherChain, otherPoint, "other-anchor", byteArrayOf(9)), otherPoint,
+                profile().sources, budget, true)
+            store.put(other, explicitTrustConfirmation = true)
+            MobileRuntimeBindings.install(registry())
+            try {
+                val activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                val text = allViews(activity.get().window.decorView).filterIsInstance<TextView>().mapNotNull { it.text?.toString() }
+                assertTrue(text.any { it.contains("test-chain (현재 선택 프로필과 다름)") })
+                assertTrue(text.any { it.contains("현재 선택 프로필의 검증 결과 없음") })
+                activity.pause().stop().destroy()
+            } finally {
+                MobileRuntimeBindings.install(MobileProviderRegistry())
+                prefs.edit().clear().commit()
+            }
+        }
+    }
+
     @Test fun profileReplacementCannotRollBackStoredCheckpoint() {
         withStore { store ->
             store.put(profile(), explicitTrustConfirmation = true)
