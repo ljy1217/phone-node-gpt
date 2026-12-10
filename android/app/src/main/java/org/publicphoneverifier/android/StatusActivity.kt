@@ -345,11 +345,11 @@ class StatusActivity : Activity() {
             selectedProfile != null -> "선택된 모바일 프로필: ${selectedProfile.chain.chainId}/${selectedProfile.chain.networkId}\n시작 불가: ${preflight?.let(::readinessMessage) ?: "사전 확인 필요"}"
             else -> "시작 불가: ${preflight?.let(::readinessMessage) ?: "사용자가 확인한 모바일 프로필이 없습니다"}"
         }
-        val trustCheckpoint = when (activeChain) {
+        val trustCheckpoint = selectedProfile?.let {
+            "${it.chain.chainId}/${it.chain.networkId} · position=${it.current.position} · root=${it.current.blockId}"
+        } ?: when (activeChain) {
             ChainChoice.BITCOIN -> runCatching { CheckpointStore(this).getOrCreateDefault().let { "${it.height} ${it.hash}" } }.getOrDefault("없음")
-            ChainChoice.ETHEREUM -> selectedProfile?.takeIf { it.chain == ethereum.EthereumMobilePlugin.CHAIN }?.let {
-                "period=${runCatching { java.nio.ByteBuffer.wrap(it.anchor.payload).long }.getOrDefault(-1L)} slot=${it.current.position} root=${it.current.blockId}"
-            } ?: runCatching { EthereumCheckpointStore(this).existingOrNull()?.let { "period=${it.period} slot=${it.slot} root=${it.root}" } ?: "설정 전" }.getOrDefault("설정 전")
+            ChainChoice.ETHEREUM -> runCatching { EthereumCheckpointStore(this).existingOrNull()?.let { "period=${it.period} slot=${it.slot} root=${it.root}" } ?: "설정 전" }.getOrDefault("설정 전")
             ChainChoice.SOLANA_COMPAT -> "Alpenglow 체크포인트 미지원"
         }
         val confirmedHeight = p.getLong("lastConfirmedHeight", -1L).takeIf { it >= 0 }?.toString() ?: "실제 확인 기록 없음"

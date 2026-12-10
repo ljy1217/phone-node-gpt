@@ -346,6 +346,7 @@ class NodeStartFlowTest {
                 val text = allViews(activity.get().window.decorView).filterIsInstance<TextView>().mapNotNull { it.text?.toString() }
                 assertTrue(text.any { it.contains("test-chain (현재 선택 프로필과 다름)") })
                 assertTrue(text.any { it.contains("현재 선택 프로필의 검증 결과 없음") })
+                assertTrue(text.any { it.contains("other-chain/other-network · position=1 · root=other-block") })
                 activity.pause().stop().destroy()
             } finally {
                 MobileRuntimeBindings.install(MobileProviderRegistry())
