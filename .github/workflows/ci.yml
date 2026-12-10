@@ -82,6 +82,16 @@ jobs:
         run: |
           chmod +x ./android/gradlew
           ./android/gradlew --no-daemon -p android :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify debug APK signature and archive integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/debug/app-debug.apk'
+          APKSIGNER="${ANDROID_HOME}/build-tools/35.0.0/apksigner"
+          test -s "$APK"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          unzip -t "$APK"
       - name: Upload Android test results
         if: always()
         uses: actions/upload-artifact@v7
