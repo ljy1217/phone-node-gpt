@@ -274,7 +274,7 @@ class StatusActivity : Activity() {
                 val confirmed = profile.copy(trustConfirmed = true)
                 NodeProfileStore(this).put(confirmed, explicitTrustConfirmation = true)
             }.onSuccess {
-                cancelMobileWork()
+                runCatching { cancelMobileWork() }
                 toast("프로필 저장됨. 플러그인 지원 여부를 확인합니다."); refresh()
             }
                 .onFailure { toast(it.message ?: "프로필 저장 실패") } }

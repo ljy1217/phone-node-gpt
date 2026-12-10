@@ -32,7 +32,7 @@ internal data class MobileNodeProfile(
 internal class NodeProfileStore(context: Context) {
     private val file = AtomicFile(File(context.filesDir, "mobile-node-profiles-v1.json"))
 
-    @Synchronized fun put(profile: MobileNodeProfile, explicitTrustConfirmation: Boolean) {
+    fun put(profile: MobileNodeProfile, explicitTrustConfirmation: Boolean) = synchronized(STORE_LOCK) {
         require(explicitTrustConfirmation) { "USER_CONFIRMATION_REQUIRED_FOR_START_POINT" }
         require(profile.trustConfirmed) { "START_POINT_NOT_USER_CONFIRMED" }
         require(profile.anchor.chain == profile.current.chain) { "PROFILE_CHAIN_MISMATCH" }
@@ -45,22 +45,23 @@ internal class NodeProfileStore(context: Context) {
         writeAll(all, profile.profileId)
     }
 
-    @Synchronized fun selected(): MobileNodeProfile? {
+    fun selected(): MobileNodeProfile? = synchronized(STORE_LOCK) {
         val root = readRootOrEmpty()
-        val id = root.optString("selected", "").takeIf { it.isNotBlank() } ?: return null
-        return root.optJSONObject("profiles")?.optJSONObject(id)?.let(::decode)
+        val id = root.optString("selected", "").takeIf { it.isNotBlank() } ?: return@synchronized null
+        root.optJSONObject("profiles")?.optJSONObject(id)?.let(::decode)
     }
 
-    @Synchronized fun all(): List<MobileNodeProfile> = readAll().values.toList()
+    fun all(): List<MobileNodeProfile> = synchronized(STORE_LOCK) { readAll().values.toList() }
 
-    @Synchronized fun select(profileId: String) {
+    fun select(profileId: String) = synchronized(STORE_LOCK) {
         val profiles = readAll()
         require(profiles[profileId]?.trustConfirmed == true) { "USER_CONFIRMED_PROFILE_REQUIRED" }
         writeAll(profiles, profileId)
     }
 
-    @Synchronized fun get(profileId: String): MobileNodeProfile? =
+    fun get(profileId: String): MobileNodeProfile? = synchronized(STORE_LOCK) {
         readRootOrEmpty().optJSONObject("profiles")?.optJSONObject(profileId)?.let(::decode)
+    }
 
     /** Parses an untrusted profile file. Human confirmation is always required separately. */
     fun parseUntrustedImport(bytes: ByteArray): MobileNodeProfile {
@@ -73,7 +74,7 @@ internal class NodeProfileStore(context: Context) {
     }
 
     /** Only the core-minted update token can advance a stored checkpoint. */
-    @Synchronized fun advance(profileId: String, update: VerifiedCheckpointUpdate, comparator: CheckpointComparator): MobileNodeProfile {
+    fun advance(profileId: String, update: VerifiedCheckpointUpdate, comparator: CheckpointComparator): MobileNodeProfile = synchronized(STORE_LOCK) {
         val profile = get(profileId) ?: error("TRUST_PROFILE_MISSING")
         require(profile.trustConfirmed) { "START_POINT_NOT_USER_CONFIRMED" }
         require(update.chain == profile.chain && update.previous == profile.current) { "CHECKPOINT_UPDATE_PREVIOUS_MISMATCH" }
@@ -86,15 +87,16 @@ internal class NodeProfileStore(context: Context) {
         } else profile.anchor
         val next = profile.copy(anchor = nextAnchor, current = update.candidate)
         val all = readAll().toMutableMap().apply { put(profileId, next) }
-        // Advancing a worker-owned checkpoint must not override the user's
-        // profile selection if it changed while verification was running.
+        // Advance worker state atomically with profile selection so a concurrent
+        // user selection is not replaced by the profile that finished verification.
         val selectedId = readRootOrEmpty().optString("selected", profileId)
             .takeIf { it in all } ?: profileId
         writeAll(all, selectedId)
-        return next
+        next
     }
 
     companion object {
+        private val STORE_LOCK = Any()
         fun profileId(chain: ChainRef): String = "${chain.chainId}@${chain.networkId}"
 
         private const val MAX_FILE_BYTES = 4 * 1024 * 1024
