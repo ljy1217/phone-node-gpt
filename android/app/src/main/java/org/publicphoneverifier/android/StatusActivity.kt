@@ -100,7 +100,9 @@ class StatusActivity : Activity() {
             // The unique chain can still contain an older generation while a
             // replacement is being cancelled. Reconcile the whole chain rather
             // than requiring a WorkInfo tagged with the current generation.
-            VerificationRunState.completeCancellationIfNoActiveWork(prefs, run.generation, hasActiveWork = false)
+            run.generation?.let { generation ->
+                VerificationRunState.completeCancellationIfNoActiveWork(prefs, generation, hasActiveWork = false)
+            }
         } else if (run.generation != null && currentWork?.state == WorkInfo.State.FAILED) {
             VerificationRunState.failFromWorkManager(prefs, run.generation, "WORKMANAGER_FAILED")
         }
