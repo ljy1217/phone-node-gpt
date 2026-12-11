@@ -364,6 +364,27 @@ class NodeStartFlowTest {
         }
     }
 
+    @Test fun screenDoesNotShowLegacyDefaultCheckpointAsMobileTrustAnchorWithoutProfile() {
+        withStore { store ->
+            val context = RuntimeEnvironment.getApplication()
+            val prefs = context.getSharedPreferences("node_status_v1", Context.MODE_PRIVATE)
+            prefs.edit().clear().commit()
+            MobileRuntimeBindings.install(MobileProviderRegistry())
+            try {
+                val activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                awaitText(activity, "사용자 확인된 모바일 프로필 없음 · 신뢰 시작점 미사용")
+                val text = allViews(activity.get().window.decorView)
+                    .filterIsInstance<TextView>().mapNotNull { it.text?.toString() }
+                assertTrue(text.any { it.contains("신뢰 시작점   사용자 확인된 모바일 프로필 없음 · 신뢰 시작점 미사용") })
+                assertFalse(text.any { it.contains("신뢰 시작점   978000") })
+                activity.pause().stop().destroy()
+            } finally {
+                MobileRuntimeBindings.install(MobileProviderRegistry())
+                prefs.edit().clear().commit()
+            }
+        }
+    }
+
     @Test fun startingAgainClearsPreviousVerifiedResultForTheSameProfile() {
         withStore { store ->
             val context = RuntimeEnvironment.getApplication()

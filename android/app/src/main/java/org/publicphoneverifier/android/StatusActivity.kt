@@ -760,7 +760,6 @@ class StatusActivity : Activity() {
         val time = p.getLong("lastAt", 0L).takeIf { it > 0 }?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.KOREA).format(Date(it)) } ?: "기록 없음"
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
         val count = if (p.getString("countDay", null) == today) p.getInt("count", 0) else 0
-        val activeChain = NodePreferences.chain(this)
         val runtime = MobileRuntimeBindings.current(applicationContext)
         val profiles = NodeProfileStore(applicationContext)
         val selectedProfile = runCatching { profiles.selected() }.getOrNull()
@@ -792,11 +791,7 @@ class StatusActivity : Activity() {
         }
         val trustCheckpoint = selectedProfile?.let {
             "${it.chain.chainId}/${it.chain.networkId} · position=${it.current.position} · root=${it.current.blockId}"
-        } ?: when (activeChain) {
-            ChainChoice.BITCOIN -> runCatching { CheckpointStore(this).getOrCreateDefault().let { "${it.height} ${it.hash}" } }.getOrDefault("없음")
-            ChainChoice.ETHEREUM -> runCatching { EthereumCheckpointStore(this).existingOrNull()?.let { "period=${it.period} slot=${it.slot} root=${it.root}" } ?: "설정 전" }.getOrDefault("설정 전")
-            ChainChoice.SOLANA_COMPAT -> "Alpenglow 프로필 설정 필요"
-        }
+        } ?: "사용자 확인된 모바일 프로필 없음 · 신뢰 시작점 미사용"
         val confirmedHeight = if (resultMatchesSelection) p.getLong("lastConfirmedHeight", -1L).takeIf { it >= 0 }?.toString() ?: "실제 확인 기록 없음" else "현재 실행 결과 없음"
         val confirmedHash = if (resultMatchesSelection) p.getString("lastConfirmedHash", "기록 없음") else "현재 실행 결과 없음"
         val daily = MeasurementJournal(this).daily()
