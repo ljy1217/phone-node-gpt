@@ -2,6 +2,7 @@ package org.publicphoneverifier.android
 
 import android.content.Context
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,6 +67,30 @@ class MeasurementJournalTest {
             assertEquals(current.runId, rows.last().runId)
             assertNotNull(rows.last().elapsedStartRealtimeMillis)
             assertNotNull(rows.last().elapsedEndRealtimeMillis)
+        } finally { clean(context) }
+    }
+
+    @Test fun samplesActiveRunInPlaceAndStopsSamplingAfterFinalization() {
+        val context: Context = org.robolectric.RuntimeEnvironment.getApplication()
+        clean(context)
+        try {
+            val journal = MeasurementJournal(context)
+            val start = journal.start(context)
+            val first = start.atMillis + MeasurementJournal.SAMPLE_INTERVAL_MS
+            assertTrue(journal.sample(context, start, first))
+            assertFalse(journal.sample(context, start, first + 1_000))
+            assertTrue(journal.sample(context, start, first + MeasurementJournal.SAMPLE_INTERVAL_MS))
+            val running = journal.read().single()
+            assertEquals("RUNNING", running.status)
+            assertEquals(2, running.sampleCount)
+            assertEquals(first + MeasurementJournal.SAMPLE_INTERVAL_MS, running.lastSampleAtMillis)
+
+            journal.append(context, start, 12L, "VERIFIED", "complete")
+            val finished = journal.read().single()
+            assertEquals(1, journal.daily().runs)
+            assertEquals(2, finished.sampleCount)
+            assertFalse(journal.sample(context, start, first + 2 * MeasurementJournal.SAMPLE_INTERVAL_MS))
+            assertTrue(journal.exportText().contains("실행 중 계측 2회"))
         } finally { clean(context) }
     }
 }

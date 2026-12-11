@@ -13,6 +13,7 @@ import java.time.LocalDate
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.FutureTask
+import java.util.concurrent.ScheduledExecutorService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -21,6 +22,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
     @Volatile private var activeTask: FutureTask<*>? = null
     @Volatile private var activeExecutor: ExecutorService? = null
     @Volatile private var measurementStart: MeasurementJournal.Start? = null
+    @Volatile private var measurementSampler: ScheduledExecutorService? = null
     @Volatile private var mobileRunControl: core.RunControl? = null
     @Volatile private var activeProfileId: String? = null
     @Volatile private var activeRunGeneration: String? = null
@@ -66,6 +68,18 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         }
         // Telemetry persistence failure must not cause a verifier to skip its proof workload.
         measurementStart = runCatching { MeasurementJournal(applicationContext).start(applicationContext) }.getOrNull()
+        measurementStart?.let { start ->
+            runCatching {
+                val sampler = Executors.newSingleThreadScheduledExecutor { runnable ->
+                    Thread(runnable, "mobile1-run-measurement").apply { isDaemon = true }
+                }
+                measurementSampler = sampler
+                sampler.scheduleAtFixedRate({
+                    runCatching { MeasurementJournal(applicationContext).sample(applicationContext, start) }
+                }, MeasurementJournal.SAMPLE_INTERVAL_MS, MeasurementJournal.SAMPLE_INTERVAL_MS,
+                    java.util.concurrent.TimeUnit.MILLISECONDS)
+            }
+        }
         try {
         profileIdInput?.let { profileId ->
             return@withContext try {
@@ -200,6 +214,8 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
             activeExecutor = null
             profileRunLease?.close()
             profileRunLease = null
+            measurementSampler?.shutdownNow()
+            measurementSampler = null
             // Coroutine cancellation and unexpected exits must leave a durable measurement row too.
             measurementStart?.let { start ->
                 runCatching {

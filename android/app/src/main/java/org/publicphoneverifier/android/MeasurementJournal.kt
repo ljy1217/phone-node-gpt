@@ -22,7 +22,8 @@ internal class MeasurementJournal(context: Context) {
         val chargeCounterMicroAh: Long? = null,
         val currentNowMicroAmps: Long? = null,
         val voltageMilliVolts: Int? = null,
-        val runId: String = java.util.UUID.randomUUID().toString()
+        val runId: String = java.util.UUID.randomUUID().toString(),
+        val processCpuMillis: Long? = null
     )
     data class Row(val startedAtMillis: Long, val endedAtMillis: Long?, val batteryStartPercent: Int?,
         val batteryEndPercent: Int?, val temperatureStartTenthsC: Int?, val temperatureEndTenthsC: Int?,
@@ -31,7 +32,16 @@ internal class MeasurementJournal(context: Context) {
         val chargeCounterStartMicroAh: Long? = null, val chargeCounterEndMicroAh: Long? = null,
         val currentStartMicroAmps: Long? = null, val currentEndMicroAmps: Long? = null,
         val voltageStartMilliVolts: Int? = null, val voltageEndMilliVolts: Int? = null,
-        val runId: String = java.util.UUID.randomUUID().toString()) {
+        val runId: String = java.util.UUID.randomUUID().toString(),
+        val sampleCount: Int = 0,
+        val lastSampleAtMillis: Long? = null,
+        val minObservedBatteryPercent: Int? = null,
+        val maxObservedTemperatureTenthsC: Int? = null,
+        val processCpuStartMillis: Long? = null,
+        val processCpuEndMillis: Long? = null,
+        val peakAppPssKb: Int? = null) {
+        val processCpuDeltaMillis: Long? get() = if (processCpuStartMillis != null && processCpuEndMillis != null)
+            (processCpuEndMillis - processCpuStartMillis).coerceAtLeast(0) else null
         val observedChargeCounterDeltaMicroAh: Long?
             get() = if (chargeCounterStartMicroAh != null && chargeCounterEndMicroAh != null)
                 chargeCounterEndMicroAh - chargeCounterStartMicroAh else null
@@ -59,13 +69,13 @@ internal class MeasurementJournal(context: Context) {
         val snapshot = battery(context)
         val start = Start(System.currentTimeMillis(), snapshot.percent, snapshot.temperatureTenthsC,
             snapshot.elapsedRealtimeMillis, snapshot.chargeCounterMicroAh, snapshot.currentNowMicroAmps,
-            snapshot.voltageMilliVolts)
+            snapshot.voltageMilliVolts, processCpuMillis = snapshot.processCpuMillis)
         val rows = read().map { row ->
             if (row.status == "RUNNING") row.copy(status = "UNAVAILABLE", stopReason = "PROCESS_RESTART_BEFORE_RESULT") else row
         } + Row(start.atMillis, null, start.batteryPercent, null, start.temperatureTenthsC, null,
             null, "RUNNING", "WORK_IN_PROGRESS", start.elapsedRealtimeMillis, null,
             start.chargeCounterMicroAh, null, start.currentNowMicroAmps, null,
-            start.voltageMilliVolts, null, start.runId)
+            start.voltageMilliVolts, null, start.runId, processCpuStartMillis = start.processCpuMillis)
         write(rows)
         return start
     }
@@ -73,13 +83,41 @@ internal class MeasurementJournal(context: Context) {
     @Synchronized fun append(context: Context, start: Start, bytes: Long?, status: String, reason: String) {
         require(bytes == null || bytes >= 0) { "MEASUREMENT_BYTES_INVALID" }
         val ending = battery(context)
+        val previous = read().firstOrNull { it.runId == start.runId }
         val row = Row(start.atMillis, System.currentTimeMillis(), start.batteryPercent, ending.percent,
             start.temperatureTenthsC, ending.temperatureTenthsC, bytes, status.take(80), reason.take(240),
             start.elapsedRealtimeMillis, ending.elapsedRealtimeMillis, start.chargeCounterMicroAh,
             ending.chargeCounterMicroAh, start.currentNowMicroAmps, ending.currentNowMicroAmps,
-            start.voltageMilliVolts, ending.voltageMilliVolts, start.runId)
+            start.voltageMilliVolts, ending.voltageMilliVolts, start.runId,
+            sampleCount = previous?.sampleCount ?: 0,
+            lastSampleAtMillis = previous?.lastSampleAtMillis,
+            minObservedBatteryPercent = previous?.minObservedBatteryPercent,
+            maxObservedTemperatureTenthsC = previous?.maxObservedTemperatureTenthsC,
+            processCpuStartMillis = start.processCpuMillis, processCpuEndMillis = ending.processCpuMillis,
+            peakAppPssKb = previous?.peakAppPssKb)
         val rows = (read().filterNot { it.runId == start.runId } + row).takeLast(MAX_ROWS)
         write(rows)
+    }
+
+    /** Persist one bounded in-run resource sample without treating it as a separate run. */
+    @Synchronized fun sample(context: Context, start: Start, sampledAtMillis: Long = System.currentTimeMillis()): Boolean {
+        val snapshot = battery(context)
+        val rows = read()
+        val index = rows.indexOfLast { it.runId == start.runId && it.status == "RUNNING" }
+        if (index < 0) return false
+        val current = rows[index]
+        if (current.sampleCount >= MAX_SAMPLES_PER_RUN) return false
+        if (current.lastSampleAtMillis?.let { sampledAtMillis - it < SAMPLE_INTERVAL_MS } == true) return false
+        val updated = current.copy(
+            sampleCount = current.sampleCount + 1,
+            lastSampleAtMillis = sampledAtMillis,
+            minObservedBatteryPercent = listOfNotNull(current.minObservedBatteryPercent, snapshot.percent).minOrNull(),
+            maxObservedTemperatureTenthsC = listOfNotNull(current.maxObservedTemperatureTenthsC, snapshot.temperatureTenthsC).maxOrNull(),
+            processCpuEndMillis = snapshot.processCpuMillis,
+            peakAppPssKb = listOfNotNull(current.peakAppPssKb, snapshot.appPssKb).maxOrNull()
+        )
+        write(rows.toMutableList().also { it[index] = updated })
+        return true
     }
 
     @Synchronized private fun write(rows: List<Row>) {
@@ -124,6 +162,10 @@ internal class MeasurementJournal(context: Context) {
         appendLine("작업 전후 충전량 계수기 변화 합: ${today.observedChargeCounterDeltaMicroAh?.let { "$it µAh (end-start, 앱 소비량 아님; ${today.runsWithChargeCounter}회 관측)" } ?: "미지원 또는 미확인"}")
         read().forEach { row ->
             appendLine("시작=${row.startedAtMillis} 종료=${row.endedAtMillis} 경과=${elapsedMillis(row) ?: "미확인"}ms 관측 잔량=${row.batteryStartPercent ?: "미확인"}%→${row.batteryEndPercent ?: "미확인"}% 온도=${row.temperatureStartTenthsC?.div(10.0) ?: "미확인"}→${row.temperatureEndTenthsC?.div(10.0) ?: "미확인"}°C 충전량계수기Δ=${row.observedChargeCounterDeltaMicroAh?.let { "$it µAh" } ?: "미지원/미확인"} 순간전류=${row.currentStartMicroAmps ?: "미지원/미확인"}→${row.currentEndMicroAmps ?: "미지원/미확인"}µA 전압=${row.voltageStartMilliVolts ?: "미지원/미확인"}→${row.voltageEndMilliVolts ?: "미지원/미확인"}mV 수신바이트=${row.bytesReceived ?: "미확인"} 결과=${row.status} 사유=${row.stopReason}")
+            appendLine("실행 중 계측 " + row.sampleCount + "회 · 잔량 최저 " + (row.minObservedBatteryPercent?.toString() ?: "미확인") +
+                "% · 최고 배터리온도 " + (row.maxObservedTemperatureTenthsC?.let { "%.1f°C".format(Locale.ROOT, it / 10.0) } ?: "미지원") +
+                " · CPU " + (row.processCpuDeltaMillis?.let { "$it ms" } ?: "미지원/미확인") +
+                " · 앱 메모리 최고 " + (row.peakAppPssKb?.let { "$it KB" } ?: "미지원/미확인"))
         }
     }
 
@@ -139,6 +181,12 @@ internal class MeasurementJournal(context: Context) {
         .put("currentEndMicroAmps", row.currentEndMicroAmps ?: JSONObject.NULL)
         .put("voltageStartMilliVolts", row.voltageStartMilliVolts ?: JSONObject.NULL)
         .put("voltageEndMilliVolts", row.voltageEndMilliVolts ?: JSONObject.NULL)
+        .put("sampleCount", row.sampleCount).put("lastSampleAtMillis", row.lastSampleAtMillis ?: JSONObject.NULL)
+        .put("minObservedBatteryPercent", row.minObservedBatteryPercent ?: JSONObject.NULL)
+        .put("maxObservedTemperatureTenthsC", row.maxObservedTemperatureTenthsC ?: JSONObject.NULL)
+        .put("processCpuStartMillis", row.processCpuStartMillis ?: JSONObject.NULL)
+        .put("processCpuEndMillis", row.processCpuEndMillis ?: JSONObject.NULL)
+        .put("peakAppPssKb", row.peakAppPssKb ?: JSONObject.NULL)
 
     private fun decode(j: JSONObject) = Row(j.getLong("startedAtMillis"), nullableLong(j, "endedAtMillis"),
         nullableInt(j, "batteryStartPercent"), nullableInt(j, "batteryEndPercent"), nullableInt(j, "temperatureStartTenthsC"),
@@ -147,7 +195,10 @@ internal class MeasurementJournal(context: Context) {
         nullableLong(j, "elapsedEndRealtimeMillis"), nullableLong(j, "chargeCounterStartMicroAh"),
         nullableLong(j, "chargeCounterEndMicroAh"), nullableLong(j, "currentStartMicroAmps"),
         nullableLong(j, "currentEndMicroAmps"), nullableInt(j, "voltageStartMilliVolts"),
-        nullableInt(j, "voltageEndMilliVolts"), j.optString("runId", java.util.UUID.randomUUID().toString()))
+        nullableInt(j, "voltageEndMilliVolts"), j.optString("runId", java.util.UUID.randomUUID().toString()),
+        j.optInt("sampleCount", 0), nullableLong(j, "lastSampleAtMillis"), nullableInt(j, "minObservedBatteryPercent"),
+        nullableInt(j, "maxObservedTemperatureTenthsC"), nullableLong(j, "processCpuStartMillis"),
+        nullableLong(j, "processCpuEndMillis"), nullableInt(j, "peakAppPssKb"))
 
     private fun nullableInt(j: JSONObject, name: String) = if (j.isNull(name)) null else j.getInt(name)
     private fun nullableLong(j: JSONObject, name: String) = if (!j.has(name) || j.isNull(name)) null else j.getLong(name)
@@ -156,7 +207,8 @@ internal class MeasurementJournal(context: Context) {
         (row.elapsedEndRealtimeMillis - row.elapsedStartRealtimeMillis).coerceAtLeast(0) else null
 
     private data class BatterySnapshot(val percent: Int?, val temperatureTenthsC: Int?, val elapsedRealtimeMillis: Long?,
-        val chargeCounterMicroAh: Long?, val currentNowMicroAmps: Long?, val voltageMilliVolts: Int?)
+        val chargeCounterMicroAh: Long?, val currentNowMicroAmps: Long?, val voltageMilliVolts: Int?,
+        val processCpuMillis: Long?, val appPssKb: Int?)
 
     private fun battery(context: Context): BatterySnapshot {
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -172,8 +224,15 @@ internal class MeasurementJournal(context: Context) {
         // CURRENT_NOW is instantaneous and may legitimately be negative while charging.
         val current = runCatching { manager?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) }
             .getOrNull()?.takeIf { it != Long.MIN_VALUE && it != -1L }
-        return BatterySnapshot(percent, temperature, elapsed, charge, current, voltage)
+        val processCpu = runCatching { android.os.Process.getElapsedCpuTime() }.getOrNull()?.takeIf { it >= 0 }
+        val appPssKb = runCatching { android.os.Debug.getPss() }.getOrNull()?.takeIf { it >= 0 }
+        return BatterySnapshot(percent, temperature, elapsed, charge, current, voltage, processCpu, appPssKb)
     }
 
-    companion object { const val MAX_ROWS = 1_000; const val MAX_FILE_BYTES = 1_048_576 }
+    companion object {
+        const val MAX_ROWS = 1_000
+        const val MAX_FILE_BYTES = 1_048_576
+        const val SAMPLE_INTERVAL_MS = 10_000L
+        const val MAX_SAMPLES_PER_RUN = 300
+    }
 }
