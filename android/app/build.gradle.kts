@@ -6,6 +6,13 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val releaseStorePath = providers.environmentVariable("MOBILE1_RELEASE_STORE_FILE").orNull
+val releaseStorePassword = providers.environmentVariable("MOBILE1_RELEASE_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("MOBILE1_RELEASE_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("MOBILE1_RELEASE_KEY_PASSWORD").orNull
+val hasReleaseSigning = listOf(releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+    .all { !it.isNullOrBlank() }
+
 android {
     namespace = "org.publicphoneverifier.android"
     compileSdk = 35
@@ -16,6 +23,20 @@ android {
         versionCode = 1
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("mobile1Release") {
+                storeFile = file(requireNotNull(releaseStorePath))
+                storePassword = requireNotNull(releaseStorePassword)
+                keyAlias = requireNotNull(releaseKeyAlias)
+                keyPassword = requireNotNull(releaseKeyPassword)
+            }
+        }
+    }
+    buildTypes.getByName("release") {
+        isMinifyEnabled = false
+        if (hasReleaseSigning) signingConfig = signingConfigs.getByName("mobile1Release")
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
