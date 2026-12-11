@@ -84,12 +84,17 @@ class MeasurementJournalTest {
             assertEquals("RUNNING", running.status)
             assertEquals(2, running.sampleCount)
             assertEquals(first + MeasurementJournal.SAMPLE_INTERVAL_MS, running.lastSampleAtMillis)
+            val summary = journal.latestRunSummary()
+            assertTrue(summary.contains("최근 실행 계측 · 실행 중"))
+            assertTrue(summary.contains("표본 2회"))
+            assertTrue(summary.contains("앱 추가 배터리 소모량은 미측정"))
 
             journal.append(context, start, 12L, "VERIFIED", "complete")
             val finished = journal.read().single()
             assertEquals(1, journal.daily().runs)
             assertEquals(2, finished.sampleCount)
             assertFalse(journal.sample(context, start, first + 2 * MeasurementJournal.SAMPLE_INTERVAL_MS))
+            assertTrue(journal.latestRunSummary().contains("실행 종료 · 검증 완료"))
             assertTrue(journal.exportText().contains("실행 중 계측 2회"))
         } finally { clean(context) }
     }

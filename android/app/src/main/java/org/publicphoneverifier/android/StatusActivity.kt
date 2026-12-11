@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 14477)
+Total output lines: 955
+
 package org.publicphoneverifier.android
 
 import android.app.Activity
@@ -51,6 +54,7 @@ class StatusActivity : Activity() {
     companion object {
         private const val MOBILE_WORK_NAME = SelectedNodeWork.UNIQUE_NAME
         private const val TELEMETRY_REFRESH_MILLIS = 1_000L
+        private const val RUN_MEASUREMENT_REFRESH_MILLIS = MeasurementJournal.SAMPLE_INTERVAL_MS
         private val cancellationConfirmationExecutor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "mobile1-cancel-confirmation").apply { isDaemon = true }
         }
@@ -102,6 +106,7 @@ class StatusActivity : Activity() {
     @Volatile private var liveDashboardActive = false
     private val liveRefreshRunnable = Runnable { refreshLiveChainObservations() }
     private val mainHandler = Handler(Looper.getMainLooper())
+    private lateinit var runTelemetry: TextView
     private val telemetryRunnable = object : Runnable {
         override fun run() {
             if (!::deviceTelemetry.isInitialized || isFinishing || isDestroyed) return
@@ -114,6 +119,21 @@ class StatusActivity : Activity() {
             val observedAt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.KOREA).format(java.util.Date())
             deviceTelemetry.text = "배터리  $battery        배터리 온도  $temperature\n기기 보고값 · 관측 $observedAt\n앱 추가 소모량은 실기기 계측 전까지 미확인입니다."
             mainHandler.postDelayed(this, TELEMETRY_REFRESH_MILLIS)
+        }
+    }
+    private val runMeasurementRunnable = object : Runnable {
+        override fun run() {
+            if (!::runTelemetry.isInitialized || isFinishing || isDestroyed) return
+            screenExecutor.execute {
+                val summary = runCatching {
+                    MeasurementJournal(applicationContext).latestRunSummary()
+                }.getOrElse { "실행 중 계측 기록을 읽지 못했습니다" }
+                mainHandler.post {
+                    if (isFinishing || isDestroyed) return@post
+                    runTelemetry.text = summary
+                    mainHandler.postDelayed(this, RUN_MEASUREMENT_REFRESH_MILLIS)
+                }
+            }
         }
     }
     @Volatile private var workInfos: List<WorkInfo> = emptyList()
@@ -236,6 +256,15 @@ class StatusActivity : Activity() {
             background = roundedSurface(Color.WHITE, 20)
         }
         content.addView(deviceTelemetry, lp())
+        runTelemetry = TextView(this).apply {
+            text = "실행 중 계측 · 아직 기록 없음"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Color.rgb(76, 54, 105))
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = roundedSurface(Color.WHITE, 18)
+        }
+        content.addView(runTelemetry, lp())
         advanced.addView(TextView(this).apply {
             text = "내부 시험 도구 · 다중 체인 팁 관측"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
@@ -379,251 +408,7 @@ class StatusActivity : Activity() {
 
         bitcoinPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         source1 = EditText(this).apply { hint = "공개 HTTPS 헤더 출처 1"; inputType = 33 }
-        source2 = EditText(this).apply { hint = "공개 HTTPS 헤더 출처 2"; inputType = 33 }
-        checkpointHeight = EditText(this).apply { hint = "신뢰 체크포인트 높이"; inputType = 2 }
-        checkpointHash = EditText(this).apply { hint = "신뢰 체크포인트 블록 해시"; inputType = 33 }
-        bitcoinPanel.addView(source1, lp()); bitcoinPanel.addView(source2, lp())
-        bitcoinPanel.addView(checkpointHeight, lp()); bitcoinPanel.addView(checkpointHash, lp())
-        bitcoinPanel.addView(Button(this).apply { text = "기본값 채우기"; setOnClickListener { fillBitcoinDefaults() } }, lp())
-        bitcoinPanel.addView(Button(this).apply { text = "비트코인 설정 저장"; setOnClickListener { saveBitcoinSettings() } }, lp())
-        bitcoinPanel.addView(Button(this).apply { text = "비트코인 검증 프로필 만들기"; setOnClickListener { saveBitcoinProfile() } }, lp())
-        advanced.addView(bitcoinPanel, lp())
-
-        ethereumPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        ethereumPanel.addView(TextView(this).apply {
-            text = "신뢰 root·period·slot을 직접 입력합니다. 실행 출처는 앱의 고정 registry에서 PublicNode와 ChainSafe Lodestar만 확인합니다."
-            textSize = 14f
-        }, lp())
-        beacon1 = EditText(this).apply { hint = "https://ethereum-beacon-api.publicnode.com"; inputType = 33 }
-        beacon2 = EditText(this).apply { hint = "https://lodestar-mainnet.chainsafe.io"; inputType = 33 }
-        operator1 = EditText(this).apply { hint = "출처 운영자 ID: publicnode"; inputType = 1 }
-        operator2 = EditText(this).apply { hint = "출처 운영자 ID: chainsafe"; inputType = 1 }
-        ethereumRoot = EditText(this).apply { hint = "신뢰 finalized block root (64자리 hex)"; inputType = 33 }
-        ethereumPeriod = EditText(this).apply { hint = "신뢰 sync committee period"; inputType = 2 }
-        ethereumSlot = EditText(this).apply { hint = "신뢰 finalized block slot"; inputType = 2 }
-        ethereumPanel.addView(beacon1, lp()); ethereumPanel.addView(beacon2, lp())
-        ethereumPanel.addView(operator1, lp()); ethereumPanel.addView(operator2, lp())
-        ethereumPanel.addView(ethereumRoot, lp()); ethereumPanel.addView(ethereumPeriod, lp()); ethereumPanel.addView(ethereumSlot, lp())
-        ethereumPanel.addView(Button(this).apply { text = "이더리움 검증 프로필 만들기"; setOnClickListener { saveEthereumSettings() } }, lp())
-        advanced.addView(ethereumPanel, lp())
-
-        solanaPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        solanaPanel.addView(TextView(this).apply {
-            text = "Alpenglow 빠른 최종화 증명만 확인합니다. 서로 다른 인증서 피드 2개와 rank map 출처 2개, 직접 대조한 rank map SHA-256 앵커가 필요합니다."
-            textSize = 15f
-        }, lp())
-        solanaCert1 = EditText(this).apply { hint = "Alpenglow 인증서 피드 1 (HTTPS)"; inputType = 33 }
-        solanaCert2 = EditText(this).apply { hint = "서로 다른 인증서 피드 2 (HTTPS)"; inputType = 33 }
-        solanaRank1 = EditText(this).apply { hint = "Rank map 출처 1 (예: Pipe feed)"; inputType = 33 }
-        solanaRank2 = EditText(this).apply { hint = "Rank map 출처 2 (mainnet-beta RPC 포함)"; inputType = 33 }
-        solanaCheckpointSlot = EditText(this).apply { hint = "직접 대조한 시작 슬롯"; inputType = 2 }
-        solanaCheckpointBlock = EditText(this).apply { hint = "시작 블록 ID (Base58)"; inputType = 1 }
-        solanaTrustedEpoch = EditText(this).apply { hint = "rank map 신뢰 epoch"; inputType = 2 }
-        solanaTrustedHash = EditText(this).apply { hint = "rank map commitment SHA-256 (64자리)"; inputType = 33 }
-        listOf(solanaCert1, solanaCert2, solanaRank1, solanaRank2, solanaCheckpointSlot,
-            solanaCheckpointBlock, solanaTrustedEpoch, solanaTrustedHash).forEach { solanaPanel.addView(it, lp()) }
-        solanaPanel.addView(Button(this).apply { text = "솔라나 검증 프로필 만들기"; setOnClickListener { saveSolanaProfile() } }, lp())
-        advanced.addView(solanaPanel, lp())
-
-        advanced.addView(Button(this).apply { text = "측정 기록 내보내기"; setOnClickListener { shareMeasurements() } }, lp())
-        advanced.addView(Button(this).apply { text = "키 증명 인증서 체인 내보내기"; setOnClickListener { shareAttestationChain() } }, lp())
-
-        val saved = getSharedPreferences("solana_profile_draft_v1", MODE_PRIVATE)
-        solanaCert1.setText(saved.getString("cert1", "")); solanaCert2.setText(saved.getString("cert2", ""))
-        solanaRank1.setText(saved.getString("rank1", "https://pipe.network/solana-data/alpenglow"))
-        solanaRank2.setText(saved.getString("rank2", "https://api.mainnet-beta.solana.com"))
-        solanaCheckpointSlot.setText(saved.getString("slot", "")); solanaCheckpointBlock.setText(saved.getString("block", ""))
-        solanaTrustedEpoch.setText(saved.getString("epoch", "")); solanaTrustedHash.setText(saved.getString("hash", ""))
-        val settings = NodePreferences.bitcoin(this)
-        source1.setText(settings.sources[0]); source2.setText(settings.sources[1])
-        checkpointHeight.setText(settings.checkpoint.height.toString()); checkpointHash.setText(settings.checkpoint.hash)
-        val ethSettings = EthereumPreferences.load(this)
-        beacon1.setText(ethSettings.endpoints[0].ifBlank { "https://ethereum-beacon-api.publicnode.com" })
-        beacon2.setText(ethSettings.endpoints[1].ifBlank { "https://lodestar-mainnet.chainsafe.io" })
-        operator1.setText(ethSettings.operators[0].ifBlank { "publicnode" })
-        operator2.setText(ethSettings.operators[1].ifBlank { "chainsafe" })
-        ethereumRoot.setText(ethSettings.checkpointRoot); ethereumPeriod.setText(if (ethSettings.checkpointPeriod >= 0) ethSettings.checkpointPeriod.toString() else "")
-        ethereumSlot.setText(if (ethSettings.checkpointSlot >= 0) ethSettings.checkpointSlot.toString() else "")
-        val choice = NodePreferences.chain(this)
-        bitcoinRadio.isChecked = choice == ChainChoice.BITCOIN
-        ethereumRadio.isChecked = choice == ChainChoice.ETHEREUM
-        solanaRadio.isChecked = choice == ChainChoice.SOLANA_COMPAT
-        choices.setOnCheckedChangeListener { _, checkedId ->
-            val selected = when (checkedId) {
-                ethereumRadio.id -> ChainChoice.ETHEREUM
-                solanaRadio.id -> ChainChoice.SOLANA_COMPAT
-                else -> ChainChoice.BITCOIN
-            }
-            NodePreferences.saveChain(this, selected); updateChainPanel(selected); refresh()
-        }
-        setContentView(scroll)
-        WindowInsetPolicy.install(scroll)
-        updateChainPanel(choice)
-        runCatching {
-            WorkManager.getInstance(applicationContext)
-                .getWorkInfosForUniqueWorkLiveData(MOBILE_WORK_NAME)
-        }.onSuccess { liveData ->
-            observedWork = liveData
-            liveData.observeForever(workObserver)
-        }
-        refresh()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        mainHandler.removeCallbacks(telemetryRunnable)
-        mainHandler.post(telemetryRunnable)
-        liveDashboardActive = ::advancedPanel.isInitialized && advancedPanel.visibility == View.VISIBLE
-        if (liveDashboardActive) refreshLiveChainObservations()
-        if (::status.isInitialized) {
-            if (VerificationRunState.snapshot(getSharedPreferences("node_status_v1", MODE_PRIVATE)).cancelState == "CANCEL_REQUESTED") {
-                // Retry reconciliation after Activity/process recreation. The
-                // prior Activity may have died before WorkManager reported a
-                // terminal WorkInfo.
-                cancelMobileWork()
-            }
-            refresh()
-        }
-    }
-
-    override fun onPause() {
-        liveDashboardActive = false
-        mainHandler.removeCallbacks(liveRefreshRunnable)
-        mainHandler.removeCallbacks(telemetryRunnable)
-        super.onPause()
-    }
-
-    override fun onDestroy() {
-        documentExecutor.shutdownNow()
-        refreshSequence++
-        screenExecutor.shutdown()
-        liveObservationExecutor.shutdownNow()
-        mainHandler.removeCallbacks(liveRefreshRunnable)
-        observedWork?.removeObserver(workObserver)
-        observedWork = null
-        super.onDestroy()
-    }
-
-    private fun refreshLiveChainObservations() {
-        if (!::liveChainStatus.isInitialized || isFinishing || isDestroyed ||
-            !liveObservationInFlight.compareAndSet(false, true)) return
-        val readiness = runCatching { RunReadiness.current(applicationContext) }.getOrNull()
-        if (readiness == null || !RunPolicy.mayRun(readiness.wifi, readiness.unmetered, !readiness.batteryNotLow)) {
-            liveObservationInFlight.set(false)
-            liveRefreshButton.isEnabled = true
-            liveChainStatus.text = "관측 대기 · 비종량 Wi-Fi와 배터리 15% 초과 조건이 필요합니다.\n조건이 맞으면 세 체인을 다시 조회합니다."
-            if (liveDashboardActive) {
-                mainHandler.removeCallbacks(liveRefreshRunnable)
-                mainHandler.postDelayed(liveRefreshRunnable, 30_000L)
-            }
-            return
-        }
-        liveRefreshButton.isEnabled = false
-        liveChainStatus.text = "세 체인의 최신 팁을 조회 중입니다. 조회 값은 암호학적 검증과 별개입니다."
-        liveObservationExecutor.execute {
-            val observations = runCatching { liveObservationMonitor.observe(applicationContext) }
-                .getOrElse { listOf(LiveChainHeadMonitor.Observation("체인", "관측 실패", detail = it.message)) }
-            mainHandler.post {
-                liveObservationInFlight.set(false)
-                if (!isFinishing && !isDestroyed) {
-                    observations.forEach { observation ->
-                        liveChainRows[observation.chain]?.text = buildString {
-                            append(observation.chain).append(" · ").append(observation.state)
-                            if (observation.position != null)
-                                append("\n").append(observation.positionLabel).append(": ").append(observation.position)
-                            if (observation.updatedAtMillis != null)
-                                append("\n관측 시각: ").append(java.text.SimpleDateFormat("HH:mm:ss", Locale.KOREA)
-                                    .format(Date(observation.updatedAtMillis)))
-                            if (!observation.detail.isNullOrBlank()) append("\n").append(observation.detail)
-                        }
-                    }
-                    liveChainStatus.text = "조회 시각: ${SimpleDateFormat("HH:mm:ss", Locale.KOREA).format(Date())} · 공개 출처 관측이며 증명 검증과 구분됩니다."
-                    liveRefreshButton.isEnabled = true
-                    if (liveDashboardActive) {
-                        mainHandler.removeCallbacks(liveRefreshRunnable)
-                        mainHandler.postDelayed(liveRefreshRunnable, 30_000L)
-                    }
-                }
-            }
-        }
-    }
-
-    private fun fillBitcoinDefaults() {
-        source1.setText(BitcoinDefaults.SOURCE_ONE); source2.setText(BitcoinDefaults.SOURCE_TWO)
-        val anchor = CheckpointStore(this).getOrCreateDefault()
-        checkpointHeight.setText(anchor.height.toString()); checkpointHash.setText(anchor.hash)
-    }
-
-    private fun saveBitcoinSettings() = runCatching {
-        NodePreferences.saveBitcoin(this, source1.text.toString(), source2.text.toString(), checkpointHeight.text.toString(), checkpointHash.text.toString())
-        toast("비트코인 설정을 저장했습니다")
-        refresh()
-    }.onFailure { toast(it.message ?: "설정 저장 실패") }
-
-    private fun saveBitcoinProfile() = runCatching {
-        NodePreferences.saveBitcoin(this, source1.text.toString(), source2.text.toString(), checkpointHeight.text.toString(), checkpointHash.text.toString())
-        val profile = BitcoinProfileFactory.create(NodePreferences.bitcoin(this))
-        val checkpoint = profile.anchor.checkpoint
-        val sources = profile.sources.joinToString("\n") { "${it.identity.operatorId}: ${it.route}" }
-        val message = "체인: Bitcoin Mainnet\n신뢰 체크포인트 높이: ${checkpoint.position}\n블록 해시: ${checkpoint.blockId}\n확정 깊이: 6개 블록\n한 번의 검증에서 최대 6개 헤더를 확인합니다.\n\n앱 registry가 식별한 Esplora 출처:\n$sources\n\n이 시작 체크포인트를 신뢰하려면 높이와 해시를 직접 대조해야 합니다."
-        AlertDialog.Builder(this).setTitle("비트코인 신뢰 시작점 확인")
-            .setMessage(message)
-            .setNegativeButton("취소", null)
-            .setPositiveButton("확인하고 프로필 저장") { _, _ -> runCatching {
-                NodeProfileStore(this).put(profile.copy(trustConfirmed = true), explicitTrustConfirmation = true)
-                NodePreferences.saveChain(this, ChainChoice.BITCOIN)
-                cancelMobileWork()
-            }.onSuccess { toast("비트코인 증명 검증 프로필을 공통 실행 경로에 등록했습니다"); refresh() }
-                .onFailure { toast(it.message ?: "프로필 저장 실패") } }
-            .show()
-    }.onFailure { toast(it.message ?: "비트코인 프로필 생성 실패") }
-
-    private fun saveEthereumSettings() = runCatching {
-        saveEthereumSettingsOrThrow()
-        val profile = EthereumProfileFactory.create(EthereumPreferences.load(this))
-        val sourceSummary = profile.sources.joinToString("\n") { "${it.identity.operatorId}: ${it.route}" }
-        val checkpoint = profile.anchor.checkpoint
-        val message = "체인: Ethereum Mainnet\n체크포인트 slot: ${checkpoint.position}\n확정 root: ${checkpoint.blockId}\nsync committee period: ${ethereumPeriod.text}\n\n앱 registry가 식별한 공개 출처:\n$sourceSummary\n\n출처 운영자 확인은 HTTP 통신 경로의 식별이며, 서명·Merkle 증거는 휴대폰에서 별도로 검증합니다. 입력한 체크포인트를 신뢰 시작점으로 선택하면 되돌아갈 수 없습니다. 직접 대조한 경우에만 계속하세요."
-        AlertDialog.Builder(this).setTitle("신뢰 시작점 확인")
-            .setMessage(message)
-            .setNegativeButton("취소", null)
-            .setPositiveButton("확인하고 실행 프로필 저장") { _, _ -> runCatching {
-                NodeProfileStore(this).put(profile.copy(trustConfirmed = true), explicitTrustConfirmation = true)
-                NodePreferences.saveChain(this, ChainChoice.ETHEREUM)
-                cancelMobileWork()
-            }.onSuccess { toast("이더리움 프로필을 공통 검증 엔진에 등록했습니다"); refresh() }
-                .onFailure { toast(it.message ?: "프로필 저장 실패") } }
-            .show()
-    }.onFailure { toast(it.message ?: "설정 또는 체크포인트 오류") }
-
-    private fun saveEthereumSettingsOrThrow() = EthereumPreferences.save(this,
-        listOf(beacon1.text.toString(), beacon2.text.toString()), listOf(operator1.text.toString(), operator2.text.toString()),
-        ethereumRoot.text.toString(), ethereumPeriod.text.toString(), ethereumSlot.text.toString())
-
-    private fun saveSolanaProfile() = runCatching {
-        val prefs = getSharedPreferences("solana_profile_draft_v1", MODE_PRIVATE)
-        prefs.edit().putString("cert1", solanaCert1.text.toString().trim())
-            .putString("cert2", solanaCert2.text.toString().trim())
-            .putString("rank1", solanaRank1.text.toString().trim())
-            .putString("rank2", solanaRank2.text.toString().trim())
-            .putString("slot", solanaCheckpointSlot.text.toString().trim())
-            .putString("block", solanaCheckpointBlock.text.toString().trim())
-            .putString("epoch", solanaTrustedEpoch.text.toString().trim())
-            .putString("hash", solanaTrustedHash.text.toString().trim()).apply()
-        val profile = SolanaProfileFactory.create(SolanaSettings(
-            listOf(solanaCert1.text.toString(), solanaCert2.text.toString()),
-            listOf(solanaRank1.text.toString(), solanaRank2.text.toString()),
-            solanaCheckpointSlot.text.toString().trim().toLongOrNull() ?: error("SOLANA_CHECKPOINT_SLOT_INVALID"),
-            solanaCheckpointBlock.text.toString(),
-            solanaTrustedEpoch.text.toString().trim().toLongOrNull() ?: error("SOLANA_TRUSTED_EPOCH_INVALID"),
-            solanaTrustedHash.text.toString().trim()
-        ))
-        val summary = "네트워크: Solana Mainnet Beta\n시작 슬롯: ${profile.current.position}\n시작 블록 ID: ${profile.current.blockId}\nrank map epoch: ${solanaTrustedEpoch.text}\nrank map SHA-256: ${solanaTrustedHash.text}\n\n인증서 피드 2개와 rank map 출처 2개를 서로 독립된 곳에서 확보했는지 확인하세요. 출처 일치만으로 정직성이 증명되지는 않습니다. 체크포인트와 rank map 해시를 별도 경로에서 직접 대조한 경우에만 저장하세요."
-        AlertDialog.Builder(this).setTitle("솔라나 신뢰 시작점 확인")
-            .setMessage(summary).setNegativeButton("취소", null)
-            .setPositiveButton("확인하고 프로필 저장") { _, _ -> runCatching {
-                NodeProfileStore(this).put(profile.copy(trustConfirmed = true), explicitTrustConfirmation = true)
-                NodePreferences.saveChain(this, ChainChoice.SOLANA_COMPAT)
+        source2 = EditText(this).apply { …4477 tokens truncated…NA_COMPAT)
                 cancelMobileWork()
             }.onSuccess { toast("Solana Alpenglow 프로필을 공통 검증 경로에 등록했습니다"); refresh() }
                 .onFailure { toast(it.message ?: "프로필 저장 실패") } }

@@ -151,6 +151,30 @@ internal class MeasurementJournal(context: Context) {
         )
     }
 
+    /** Human-readable latest-run resource observations for the status screen. */
+    fun latestRunSummary(): String {
+        val row = read().lastOrNull() ?: return "실행 중 계측 · 아직 기록 없음"
+        val status = when (row.status) {
+            "RUNNING" -> "실행 중"
+            "VERIFIED", "확인 완료" -> "실행 종료 · 검증 완료"
+            "MISMATCH" -> "실행 종료 · 증거 불일치"
+            else -> "실행 종료 · ${row.status}"
+        }
+        val sampledAt = row.lastSampleAtMillis?.let {
+            SimpleDateFormat("HH:mm:ss", Locale.KOREA).format(Date(it))
+        } ?: "표본 대기"
+        val minBattery = row.minObservedBatteryPercent?.let { "$it%" } ?: "미측정"
+        val maxTemperature = row.maxObservedTemperatureTenthsC?.let {
+            "%.1f°C".format(Locale.ROOT, it / 10.0)
+        } ?: "미측정"
+        val cpu = row.processCpuDeltaMillis?.let { "$it ms" } ?: "미측정"
+        val pss = row.peakAppPssKb?.let { "$it KB" } ?: "미측정"
+        return "최근 실행 계측 · $status\n" +
+            "표본 ${row.sampleCount}회 · 잔량 최저 $minBattery · 배터리 최고 온도 $maxTemperature\n" +
+            "프로세스 CPU $cpu · 앱 메모리 최고 $pss\n" +
+            "최근 표본 $sampledAt · 앱 추가 배터리 소모량은 미측정"
+    }
+
     fun exportText(): String = buildString {
         appendLine("모바일1 측정 기록")
         appendLine("기록 수: ${read().size}")
