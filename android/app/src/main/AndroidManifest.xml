@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:label="모바일1" android:usesCleartextTraffic="false">
+        android:label="POND 휴대폰 노드 검증자" android:usesCleartextTraffic="false">
         <activity android:name=".StatusActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

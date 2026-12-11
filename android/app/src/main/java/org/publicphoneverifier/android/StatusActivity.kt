@@ -3,11 +3,13 @@ package org.publicphoneverifier.android
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -52,6 +54,7 @@ internal fun maySettleCancellation(
 class StatusActivity : Activity() {
     companion object {
         private const val MOBILE_WORK_NAME = "mobile-runtime-selected-profile-v2"
+        private const val TELEMETRY_REFRESH_MILLIS = 1_000L
         private val cancellationConfirmationExecutor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "mobile1-cancel-confirmation").apply { isDaemon = true }
         }
@@ -59,6 +62,9 @@ class StatusActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var chainInfo: TextView
     private lateinit var liveChainStatus: TextView
+    private lateinit var liveChainCards: LinearLayout
+    private val liveChainRows = mutableMapOf<String, TextView>()
+    private lateinit var deviceTelemetry: TextView
     private lateinit var liveRefreshButton: Button
     private lateinit var startNodeButton: Button
     private lateinit var stopNodeButton: Button
@@ -69,8 +75,14 @@ class StatusActivity : Activity() {
     private lateinit var source2: EditText
     private lateinit var checkpointHeight: EditText
     private lateinit var checkpointHash: EditText
-    private lateinit var solanaRpc1: EditText
-    private lateinit var solanaRpc2: EditText
+    private lateinit var solanaCert1: EditText
+    private lateinit var solanaCert2: EditText
+    private lateinit var solanaRank1: EditText
+    private lateinit var solanaRank2: EditText
+    private lateinit var solanaCheckpointSlot: EditText
+    private lateinit var solanaCheckpointBlock: EditText
+    private lateinit var solanaTrustedEpoch: EditText
+    private lateinit var solanaTrustedHash: EditText
     private lateinit var beacon1: EditText
     private lateinit var beacon2: EditText
     private lateinit var operator1: EditText
@@ -78,7 +90,6 @@ class StatusActivity : Activity() {
     private lateinit var ethereumRoot: EditText
     private lateinit var ethereumPeriod: EditText
     private lateinit var ethereumSlot: EditText
-    private val fileRequest = 442
     private val profileRequest = 443
     private val documentExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "mobile1-document-import").apply { isDaemon = true }
@@ -94,6 +105,20 @@ class StatusActivity : Activity() {
     @Volatile private var liveDashboardActive = false
     private val liveRefreshRunnable = Runnable { refreshLiveChainObservations() }
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val telemetryRunnable = object : Runnable {
+        override fun run() {
+            if (!::deviceTelemetry.isInitialized || isFinishing || isDestroyed) return
+            val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+            val battery = if (level >= 0 && scale > 0) "${(level * 100 / scale).coerceIn(0, 100)}%" else "미확인"
+            val temperature = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1)?.takeIf { it >= 0 }
+                ?.let { "%.1f°C".format(java.util.Locale.ROOT, it / 10.0) } ?: "미지원"
+            val observedAt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.KOREA).format(java.util.Date())
+            deviceTelemetry.text = "배터리  $battery        배터리 온도  $temperature\n기기 보고값 · 관측 $observedAt\n앱 추가 소모량은 실기기 계측 전까지 미확인입니다."
+            mainHandler.postDelayed(this, TELEMETRY_REFRESH_MILLIS)
+        }
+    }
     @Volatile private var workInfos: List<WorkInfo> = emptyList()
     private var observedWork: LiveData<List<WorkInfo>>? = null
     private val workObserver = Observer<List<WorkInfo>> { infos ->
@@ -132,89 +157,202 @@ class StatusActivity : Activity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(28))
-            setBackgroundColor(Color.rgb(247, 246, 252))
+            setPadding(dp(16), dp(12), dp(16), dp(24))
+            setBackgroundColor(Color.rgb(250, 248, 255))
         }
         val scroll = ScrollView(this).apply {
             addView(content)
             isFillViewport = true
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         }
+        val advanced = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val brandRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        brandRow.addView(TextView(this).apply {
+            text = "✓"
+            gravity = android.view.Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = roundedSurface(Color.rgb(116, 50, 220), 14)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+        })
+        brandRow.addView(TextView(this).apply {
+            text = "POND"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 29f)
+            setTypeface(typeface, Typeface.BOLD_ITALIC)
+            setTextColor(Color.rgb(85, 34, 184))
+            setPadding(dp(9), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        brandRow.addView(Button(this).apply {
+            text = "⚙"
+            textSize = 22f
+            isAllCaps = false
+            setTextColor(Color.rgb(83, 49, 135))
+            background = roundedSurface(Color.WHITE, 16)
+            setOnClickListener {
+                advanced.visibility = if (advanced.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                if (advanced.visibility == View.VISIBLE) scroll.post { scroll.smoothScrollTo(0, advanced.top) }
+            }
+        }, LinearLayout.LayoutParams(dp(52), dp(48)))
+        content.addView(brandRow, lp())
         content.addView(TextView(this).apply {
-            text = "모바일1"
+            text = "휴대폰 노드 검증자"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 27f)
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.rgb(35, 24, 69))
+            setTextColor(Color.rgb(29, 20, 62))
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        }, lp())
+        content.addView(TextView(this).apply {
+            text = "Mobile Node Verifier"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(Color.rgb(112, 102, 133))
+            gravity = android.view.Gravity.CENTER
         })
         content.addView(TextView(this).apply {
-            text = "휴대폰에서 블록체인 증거를 직접 확인합니다"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(Color.rgb(103, 97, 119))
-            setPadding(0, dp(3), 0, dp(14))
-        })
-        content.addView(TextView(this).apply {
-            text = "비트코인·이더리움·솔라나 최신 상태 관측 · 화면이 열려 있을 때 30초 간격 갱신\nRPC/공개 API 관측이며 암호학적 검증 결과나 합의 완료를 뜻하지 않습니다."
+            text = "블록 증거를 휴대폰에서 직접 확인합니다"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(Color.rgb(103, 97, 119))
-            setPadding(0, dp(2), 0, dp(6))
+            setTextColor(Color.rgb(90, 79, 114))
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(10))
+        })
+        content.addView(TextView(this).apply {
+            text = "기기 상태 · 실시간 관측"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(45, 36, 69))
+        }, lp())
+        deviceTelemetry = TextView(this).apply {
+            textSize = 14f
+            setTextColor(Color.rgb(47, 42, 61))
+            setLineSpacing(dp(4).toFloat(), 1f)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = roundedSurface(Color.WHITE, 20)
+        }
+        content.addView(deviceTelemetry, lp())
+        content.addView(TextView(this).apply {
+            text = "체인 상태 관측"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(35, 26, 65))
+            setPadding(0, dp(14), 0, 0)
+        }, lp())
+        content.addView(TextView(this).apply {
+            text = "화면이 열려 있을 때 30초 간격 조회 · 관측 결과는 암호학적 검증 완료를 뜻하지 않습니다."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.rgb(107, 98, 127))
+            setPadding(0, dp(2), 0, dp(4))
         })
         liveChainStatus = TextView(this).apply {
-            text = "비트코인 · 조회 대기\n이더리움 · 조회 대기\n솔라나 · RPC 주소 설정 필요"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(Color.rgb(47, 42, 61))
-            setLineSpacing(dp(3).toFloat(), 1f)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = roundedSurface(Color.WHITE, 16)
+            text = "공개 API/RPC에서 받은 팁 정보입니다. 블록 증명 검증 결과와 구분해 표시합니다."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Color.rgb(87, 71, 116))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
         }
         content.addView(liveChainStatus, lp())
+        liveChainCards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listOf("비트코인", "이더리움", "솔라나").forEach { chain ->
+            val row = TextView(this).apply {
+                text = "$chain · 조회 대기"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextColor(Color.rgb(47, 42, 61))
+                setLineSpacing(dp(3).toFloat(), 1f)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = roundedSurface(Color.WHITE, 18)
+            }
+            liveChainRows[chain] = row
+            liveChainCards.addView(row, lp())
+        }
+        content.addView(liveChainCards, lp())
         liveRefreshButton = Button(this).apply {
-            text = "세 체인 지금 새로고침"
+            text = "세 체인 상태 새로고침"
+            isAllCaps = false
+            setTextColor(Color.rgb(91, 43, 173))
+            background = roundedSurface(Color.WHITE, 16)
             setOnClickListener { refreshLiveChainObservations() }
         }
         content.addView(liveRefreshButton, lp())
+        content.addView(TextView(this).apply {
+            text = "검증 체인 선택"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(35, 26, 65))
+            setPadding(0, dp(10), 0, 0)
+        }, lp())
         chainInfo = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.rgb(63, 48, 106))
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = roundedSurface(Color.WHITE, 16)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = roundedSurface(Color.WHITE, 18)
         }
         content.addView(chainInfo, lp())
+        val choices = RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            background = roundedSurface(Color.WHITE, 18)
+        }
+        val bitcoinRadio = RadioButton(this).apply {
+            id = View.generateViewId(); text = "BTC"; textSize = 13f
+            buttonTintList = ColorStateList.valueOf(Color.rgb(111, 54, 194))
+        }
+        val ethereumRadio = RadioButton(this).apply {
+            id = View.generateViewId(); text = "ETH"; textSize = 13f
+            buttonTintList = ColorStateList.valueOf(Color.rgb(111, 54, 194))
+        }
+        val solanaRadio = RadioButton(this).apply {
+            id = View.generateViewId(); text = "SOL"; textSize = 13f
+            buttonTintList = ColorStateList.valueOf(Color.rgb(111, 54, 194))
+        }
+        choices.addView(bitcoinRadio, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        choices.addView(ethereumRadio, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        choices.addView(solanaRadio, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        content.addView(choices, lp())
         startNodeButton = Button(this).apply {
-            text = "노드 시작"
+            text = "검증 시작"
             isEnabled = false
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            backgroundTintList = ColorStateList.valueOf(Color.rgb(102, 56, 190))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(143, 60, 226), Color.rgb(91, 26, 191))).apply { cornerRadius = dp(20).toFloat() }
             setOnClickListener { startMobileNode() }
         }
+        startNodeButton.minHeight = dp(58)
         content.addView(startNodeButton, lp())
         stopNodeButton = Button(this).apply {
-            text = "모바일 검증 중지"
+            text = "검증 중지"
             isEnabled = false
-            backgroundTintList = ColorStateList.valueOf(Color.rgb(232, 228, 240))
-            setTextColor(Color.rgb(54, 45, 70))
+            isAllCaps = false
+            setTextColor(Color.rgb(83, 44, 143))
+            background = roundedSurface(Color.WHITE, 18)
             setOnClickListener { stopMobileNode() }
         }
         content.addView(stopNodeButton, lp())
         content.addView(Button(this).apply {
             text = "체인 검증 프로필 가져오기 (최초 1회)"
+            isAllCaps = false
+            setTextColor(Color.rgb(85, 49, 143))
+            background = roundedSurface(Color.WHITE, 16)
             setOnClickListener { chooseMobileProfile() }
         }, lp())
-        val advanced = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        content.addView(Button(this).apply {
-            text = "고급 설정 / 이전 시험 도구"
-            setOnClickListener { advanced.visibility = if (advanced.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
-        }, lp())
+        content.addView(advanced, lp())
         advanced.addView(TextView(this).apply {
-            text = "아래 체인별 값은 이전 시험 설정입니다. 새 프로필 기반 노드 시작과 별도이며, 주소나 체크포인트를 저장해도 검증 작업은 예약되지 않습니다."
+            text = "체인별 공개 출처와 신뢰 시작점을 설정합니다. 입력한 값은 별도 확인을 거쳐야 하며, 출처 일치만으로 암호학적 증명이 되지 않습니다."
             textSize = 14f
             setPadding(0, dp(8), 0, dp(8))
         }, lp())
-        val choices = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        val bitcoinRadio = RadioButton(this).apply { id = View.generateViewId(); text = "비트코인 (기본)" }
-        val ethereumRadio = RadioButton(this).apply { id = View.generateViewId(); text = "이더리움" }
-        val solanaRadio = RadioButton(this).apply { id = View.generateViewId(); text = "솔라나 호환" }
-        choices.addView(bitcoinRadio); choices.addView(ethereumRadio); choices.addView(solanaRadio); advanced.addView(choices, lp())
 
+        content.addView(TextView(this).apply {
+            text = "검증 실행 기록"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(35, 26, 65))
+            setPadding(0, dp(12), 0, 0)
+        }, lp())
         status = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.rgb(47, 42, 61))
@@ -256,25 +394,31 @@ class StatusActivity : Activity() {
 
         solanaPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         solanaPanel.addView(TextView(this).apply {
-            text = "현재 Alpenglow 체인은 확인 불가\n솔라나 호환 화면과 RPC 설정은 유지되며, 확인·서명 작업은 실행하지 않습니다."
+            text = "Alpenglow 빠른 최종화 증명만 확인합니다. 서로 다른 인증서 피드 2개와 rank map 출처 2개, 직접 대조한 rank map SHA-256 앵커가 필요합니다."
             textSize = 15f
         }, lp())
-        solanaRpc1 = EditText(this).apply { hint = "공개 RPC 주소 1 (HTTPS)"; inputType = 33 }
-        solanaRpc2 = EditText(this).apply { hint = "공개 RPC 주소 2 (HTTPS)"; inputType = 33 }
-        solanaPanel.addView(solanaRpc1, lp()); solanaPanel.addView(solanaRpc2, lp())
-        solanaPanel.addView(Button(this).apply { text = "솔라나 RPC 주소 저장"; setOnClickListener {
-            runCatching { NodeConfig.saveRpc(this@StatusActivity, solanaRpc1.text.toString(), solanaRpc2.text.toString()); toast("주소 저장됨") }
-                .onFailure { toast(it.message ?: "저장 실패") }
-        } }, lp())
-        solanaPanel.addView(Button(this).apply { text = "신뢰 스냅샷 선택"; setOnClickListener { chooseSnapshot() } }, lp())
+        solanaCert1 = EditText(this).apply { hint = "Alpenglow 인증서 피드 1 (HTTPS)"; inputType = 33 }
+        solanaCert2 = EditText(this).apply { hint = "서로 다른 인증서 피드 2 (HTTPS)"; inputType = 33 }
+        solanaRank1 = EditText(this).apply { hint = "Rank map 출처 1 (예: Pipe feed)"; inputType = 33 }
+        solanaRank2 = EditText(this).apply { hint = "Rank map 출처 2 (mainnet-beta RPC 포함)"; inputType = 33 }
+        solanaCheckpointSlot = EditText(this).apply { hint = "직접 대조한 시작 슬롯"; inputType = 2 }
+        solanaCheckpointBlock = EditText(this).apply { hint = "시작 블록 ID (Base58)"; inputType = 1 }
+        solanaTrustedEpoch = EditText(this).apply { hint = "rank map 신뢰 epoch"; inputType = 2 }
+        solanaTrustedHash = EditText(this).apply { hint = "rank map commitment SHA-256 (64자리)"; inputType = 33 }
+        listOf(solanaCert1, solanaCert2, solanaRank1, solanaRank2, solanaCheckpointSlot,
+            solanaCheckpointBlock, solanaTrustedEpoch, solanaTrustedHash).forEach { solanaPanel.addView(it, lp()) }
+        solanaPanel.addView(Button(this).apply { text = "솔라나 검증 프로필 만들기"; setOnClickListener { saveSolanaProfile() } }, lp())
         advanced.addView(solanaPanel, lp())
 
         advanced.addView(Button(this).apply { text = "측정 기록 내보내기"; setOnClickListener { shareMeasurements() } }, lp())
         advanced.addView(Button(this).apply { text = "키 증명 인증서 체인 내보내기"; setOnClickListener { shareAttestationChain() } }, lp())
-        content.addView(advanced, lp())
 
-        val saved = getSharedPreferences("node_config_v1", MODE_PRIVATE)
-        solanaRpc1.setText(saved.getString("rpc1", "")); solanaRpc2.setText(saved.getString("rpc2", ""))
+        val saved = getSharedPreferences("solana_profile_draft_v1", MODE_PRIVATE)
+        solanaCert1.setText(saved.getString("cert1", "")); solanaCert2.setText(saved.getString("cert2", ""))
+        solanaRank1.setText(saved.getString("rank1", "https://pipe.network/solana-data/alpenglow"))
+        solanaRank2.setText(saved.getString("rank2", "https://api.mainnet-beta.solana.com"))
+        solanaCheckpointSlot.setText(saved.getString("slot", "")); solanaCheckpointBlock.setText(saved.getString("block", ""))
+        solanaTrustedEpoch.setText(saved.getString("epoch", "")); solanaTrustedHash.setText(saved.getString("hash", ""))
         val settings = NodePreferences.bitcoin(this)
         source1.setText(settings.sources[0]); source2.setText(settings.sources[1])
         checkpointHeight.setText(settings.checkpoint.height.toString()); checkpointHash.setText(settings.checkpoint.hash)
@@ -312,6 +456,8 @@ class StatusActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        mainHandler.removeCallbacks(telemetryRunnable)
+        mainHandler.post(telemetryRunnable)
         liveDashboardActive = true
         refreshLiveChainObservations()
         if (::status.isInitialized) {
@@ -328,6 +474,7 @@ class StatusActivity : Activity() {
     override fun onPause() {
         liveDashboardActive = false
         mainHandler.removeCallbacks(liveRefreshRunnable)
+        mainHandler.removeCallbacks(telemetryRunnable)
         super.onPause()
     }
 
@@ -357,15 +504,25 @@ class StatusActivity : Activity() {
             return
         }
         liveRefreshButton.isEnabled = false
-        liveChainStatus.text = "세 체인의 최신 팁 높이·finalized 슬롯을 관측 중입니다…\n관측은 검증 완료를 뜻하지 않습니다."
+        liveChainStatus.text = "세 체인의 최신 팁을 조회 중입니다. 조회 값은 암호학적 검증과 별개입니다."
         liveObservationExecutor.execute {
-            val lines = runCatching { liveObservationMonitor.observe(applicationContext) }
+            val observations = runCatching { liveObservationMonitor.observe(applicationContext) }
                 .getOrElse { listOf(LiveChainHeadMonitor.Observation("체인", "관측 실패", detail = it.message)) }
-                .joinToString("\n\n") { it.display() }
             mainHandler.post {
                 liveObservationInFlight.set(false)
                 if (!isFinishing && !isDestroyed) {
-                    liveChainStatus.text = lines
+                    observations.forEach { observation ->
+                        liveChainRows[observation.chain]?.text = buildString {
+                            append(observation.chain).append(" · ").append(observation.state)
+                            if (observation.position != null)
+                                append("\n").append(observation.positionLabel).append(": ").append(observation.position)
+                            if (observation.updatedAtMillis != null)
+                                append("\n관측 시각: ").append(java.text.SimpleDateFormat("HH:mm:ss", Locale.KOREA)
+                                    .format(Date(observation.updatedAtMillis)))
+                            if (!observation.detail.isNullOrBlank()) append("\n").append(observation.detail)
+                        }
+                    }
+                    liveChainStatus.text = "조회 시각: ${SimpleDateFormat("HH:mm:ss", Locale.KOREA).format(Date())} · 공개 출처 관측이며 증명 검증과 구분됩니다."
                     liveRefreshButton.isEnabled = true
                     if (liveDashboardActive) {
                         mainHandler.removeCallbacks(liveRefreshRunnable)
@@ -428,6 +585,36 @@ class StatusActivity : Activity() {
         listOf(beacon1.text.toString(), beacon2.text.toString()), listOf(operator1.text.toString(), operator2.text.toString()),
         ethereumRoot.text.toString(), ethereumPeriod.text.toString(), ethereumSlot.text.toString())
 
+    private fun saveSolanaProfile() = runCatching {
+        val prefs = getSharedPreferences("solana_profile_draft_v1", MODE_PRIVATE)
+        prefs.edit().putString("cert1", solanaCert1.text.toString().trim())
+            .putString("cert2", solanaCert2.text.toString().trim())
+            .putString("rank1", solanaRank1.text.toString().trim())
+            .putString("rank2", solanaRank2.text.toString().trim())
+            .putString("slot", solanaCheckpointSlot.text.toString().trim())
+            .putString("block", solanaCheckpointBlock.text.toString().trim())
+            .putString("epoch", solanaTrustedEpoch.text.toString().trim())
+            .putString("hash", solanaTrustedHash.text.toString().trim()).apply()
+        val profile = SolanaProfileFactory.create(SolanaSettings(
+            listOf(solanaCert1.text.toString(), solanaCert2.text.toString()),
+            listOf(solanaRank1.text.toString(), solanaRank2.text.toString()),
+            solanaCheckpointSlot.text.toString().trim().toLongOrNull() ?: error("SOLANA_CHECKPOINT_SLOT_INVALID"),
+            solanaCheckpointBlock.text.toString(),
+            solanaTrustedEpoch.text.toString().trim().toLongOrNull() ?: error("SOLANA_TRUSTED_EPOCH_INVALID"),
+            solanaTrustedHash.text.toString().trim()
+        ))
+        val summary = "네트워크: Solana Mainnet Beta\n시작 슬롯: ${profile.current.position}\n시작 블록 ID: ${profile.current.blockId}\nrank map epoch: ${solanaTrustedEpoch.text}\nrank map SHA-256: ${solanaTrustedHash.text}\n\n인증서 피드 2개와 rank map 출처 2개를 서로 독립된 곳에서 확보했는지 확인하세요. 출처 일치만으로 정직성이 증명되지는 않습니다. 체크포인트와 rank map 해시를 별도 경로에서 직접 대조한 경우에만 저장하세요."
+        AlertDialog.Builder(this).setTitle("솔라나 신뢰 시작점 확인")
+            .setMessage(summary).setNegativeButton("취소", null)
+            .setPositiveButton("확인하고 프로필 저장") { _, _ -> runCatching {
+                NodeProfileStore(this).put(profile.copy(trustConfirmed = true), explicitTrustConfirmation = true)
+                NodePreferences.saveChain(this, ChainChoice.SOLANA_COMPAT)
+                cancelMobileWork()
+            }.onSuccess { toast("Solana Alpenglow 프로필을 공통 검증 경로에 등록했습니다"); refresh() }
+                .onFailure { toast(it.message ?: "프로필 저장 실패") } }
+            .show()
+    }.onFailure { toast(it.message ?: "솔라나 프로필 생성 실패") }
+
     private fun chooseMobileProfile() {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE), profileRequest)
     }
@@ -449,40 +636,25 @@ class StatusActivity : Activity() {
             .show()
     }
 
-    private fun chooseSnapshot() {
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE), fileRequest)
-    }
-
     @Deprecated("Use Activity Result API in a later UI-only change")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if ((requestCode == profileRequest || requestCode == fileRequest) && resultCode == RESULT_OK) {
+        if (requestCode == profileRequest && resultCode == RESULT_OK) {
             val uri = runCatching { SelectedDocumentInput.requireGrantedContentUri(data) }
                 .getOrElse { toast(it.message ?: "문서 선택 오류"); return }
             documentExecutor.execute {
                 val parsed = runCatching {
-                    val limit = if (requestCode == profileRequest) NodeProfileStore.MAX_PROFILE_IMPORT_BYTES else 1_048_576
-                    val bytes = SelectedDocumentInput.readBounded(this, uri, limit)
-                    if (requestCode == profileRequest) NodeProfileStore(this).parseUntrustedImport(bytes) else bytes
+                    val bytes = SelectedDocumentInput.readBounded(this, uri, NodeProfileStore.MAX_PROFILE_IMPORT_BYTES)
+                    NodeProfileStore(this).parseUntrustedImport(bytes)
                 }
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     parsed.onSuccess { value ->
-                        if (requestCode == profileRequest) showProfileConfirmation(value as MobileNodeProfile)
-                        else showSnapshotConfirmation(value as ByteArray)
+                        showProfileConfirmation(value as MobileNodeProfile)
                     }.onFailure { toast(it.message ?: "문서 파일을 읽을 수 없습니다") }
                 }
             }
         }
-    }
-
-    private fun showSnapshotConfirmation(bytes: ByteArray) {
-        AlertDialog.Builder(this).setTitle("신뢰 스냅샷 확인")
-            .setMessage("신뢰 대상과 지분 기준을 직접 검토했습니까?")
-            .setNegativeButton("취소", null)
-            .setPositiveButton("확인했음") { _, _ -> runCatching { NodeConfig.saveSnapshot(this, bytes, humanConfirmed = true) }
-                .onSuccess { toast("스냅샷 저장됨") }.onFailure { toast(it.message ?: "스냅샷 오류") } }
-            .show()
     }
 
     private fun updateChainPanel(choice: ChainChoice) {
@@ -557,7 +729,7 @@ class StatusActivity : Activity() {
         } ?: when (activeChain) {
             ChainChoice.BITCOIN -> runCatching { CheckpointStore(this).getOrCreateDefault().let { "${it.height} ${it.hash}" } }.getOrDefault("없음")
             ChainChoice.ETHEREUM -> runCatching { EthereumCheckpointStore(this).existingOrNull()?.let { "period=${it.period} slot=${it.slot} root=${it.root}" } ?: "설정 전" }.getOrDefault("설정 전")
-            ChainChoice.SOLANA_COMPAT -> "Alpenglow 체크포인트 미지원"
+            ChainChoice.SOLANA_COMPAT -> "Alpenglow 프로필 설정 필요"
         }
         val confirmedHeight = if (resultMatchesSelection) p.getLong("lastConfirmedHeight", -1L).takeIf { it >= 0 }?.toString() ?: "실제 확인 기록 없음" else "현재 실행 결과 없음"
         val confirmedHash = if (resultMatchesSelection) p.getString("lastConfirmedHash", "기록 없음") else "현재 실행 결과 없음"

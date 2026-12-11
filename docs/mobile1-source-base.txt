@@ -1,0 +1,10 @@
+Mobile1 clean source candidate 03
+
+Base repository: github.com/ljy1217/phone-node-gpt
+Base branch observed: development/mobile1-integrated-runtime
+Base commit: 5bdd750b3d402051ea188bc0b5d8cb25f5f8e858
+Local work branch: development/mobile1-solana-integration-01
+
+This candidate contains the Android app, chain-neutral core, Bitcoin proof adapter, Ethereum light-client adapter, and Solana Alpenglow adapter. The older Solana transaction-vote compatibility adapter and its Android settings dependency are excluded from this separate clean source copy. The source repository and historical files remain preserved.
+
+The Android compile has not completed: the environment could not reach services.gradle.org to fetch Gradle 8.13. No APK from this candidate has been built, signed, installed, or tested on a phone. This is not a release or installable APK. Solana integration currently supports the implemented Alpenglow fast-finalization notarize aggregate only, and requires independent certificate feeds plus a separately verified rank-map commitment.

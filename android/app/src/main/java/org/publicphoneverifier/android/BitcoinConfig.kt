@@ -6,7 +6,7 @@ import core.AttestationRecord
 import core.ResultStatus
 import org.json.JSONObject
 
-internal enum class ChainChoice(val label: String) { BITCOIN("비트코인"), ETHEREUM("이더리움"), SOLANA_COMPAT("솔라나 호환") }
+internal enum class ChainChoice(val label: String) { BITCOIN("비트코인"), ETHEREUM("이더리움"), SOLANA_COMPAT("솔라나 Alpenglow") }
 
 internal data class BitcoinSettings(val sources: List<String>, val checkpoint: CheckpointStore.Checkpoint)
 

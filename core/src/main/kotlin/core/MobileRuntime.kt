@@ -300,6 +300,10 @@ interface EvidenceWorkflowPlugin : ChainPlugin {
 /** Single request gateway supplied by MobileVerifier; every call is recorded and bounded. */
 fun interface EvidenceExchange {
     fun get(sourceId: String, operation: String, maxResponseBytes: Long): EvidenceResponse
+
+    /** Optional bounded JSON POST for protocols whose proof data is only exposed by RPC. */
+    fun post(sourceId: String, operation: String, payload: ByteArray, maxResponseBytes: Long): EvidenceResponse =
+        throw UnsupportedOperationException("EVIDENCE_POST_UNSUPPORTED")
 }
 
 data class MobileVerificationRequest(
@@ -488,10 +492,18 @@ class MobileVerifier(
                 return response.takeIf { it.statusCode == null || it.statusCode in 200..299 }
             }
             val assessment = if (plugin is EvidenceWorkflowPlugin) {
-                val exchange = EvidenceExchange { sourceId, operation, maxResponseBytes ->
-                    require(maxResponseBytes in 1..request.budget.maxResponseBytes) { "REQUEST_RESPONSE_LIMIT_INVALID" }
-                    perform(EvidenceRequest(chain, sourceId, operation, maxResponseBytes = maxResponseBytes))
-                        ?: throw IllegalStateException("EVIDENCE_SOURCE_UNAVAILABLE")
+                val exchange = object : EvidenceExchange {
+                    override fun get(sourceId: String, operation: String, maxResponseBytes: Long): EvidenceResponse {
+                        require(maxResponseBytes in 1..request.budget.maxResponseBytes) { "REQUEST_RESPONSE_LIMIT_INVALID" }
+                        return perform(EvidenceRequest(chain, sourceId, operation, maxResponseBytes = maxResponseBytes))
+                            ?: throw IllegalStateException("EVIDENCE_SOURCE_UNAVAILABLE")
+                    }
+
+                    override fun post(sourceId: String, operation: String, payload: ByteArray, maxResponseBytes: Long): EvidenceResponse {
+                        require(maxResponseBytes in 1..request.budget.maxResponseBytes) { "REQUEST_RESPONSE_LIMIT_INVALID" }
+                        return perform(EvidenceRequest(chain, sourceId, operation, method = "POST", payload = payload,
+                            maxResponseBytes = maxResponseBytes)) ?: throw IllegalStateException("EVIDENCE_SOURCE_UNAVAILABLE")
+                    }
                 }
                 plugin.assessWithTransport(request.anchor, request.current, request.sources, exchange, control)
             } else {

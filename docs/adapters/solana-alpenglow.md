@@ -77,12 +77,11 @@ rank map은 출처 두 곳의 응답 일치만으로 신뢰하지 않는다. 호
 
 시험에는 기존 정상 fast-finalization 벡터와 위조 입력 거부를 유지하고, 느린 확정 단독 응답 거부, pinned rank map anchor 누락, pinned hash와 다른 rank map 거부를 추가했다. 실행 결과는 보고서에 실행 로그와 함께 별도 기재한다.
 
-## 합치기 요청
+## 현재 통합 상태
 
-1. `settings.gradle.kts`에 `adapters:solana-alpenglow` 모듈을 include 해야 한다. 요청 범위에 따라 이번 결과물에서는 이 파일을 변경하지 않았다.
-2. 앱/엔진 조립 코드에서 `SolanaAlpenglowEvidenceVerifier`를 `VerificationEngine`의 evidence verifier 목록에 등록해야 한다.
-3. Android minSdk 26 Gradle 빌드와 기기에서 Bouncy Castle 압축 해제·집계 검증을 시험해야 한다.
-4. 2라운드 60% 경로를 실제 slow-finalization 인증서 벡터로 시험한다. base-3 fallback은 rank별 메시지 매핑과 distinct-message aggregate 검증을 추가해야 한다.
+`adapters:solana-alpenglow`는 현재 Android Gradle 구성에 포함되어 있으며 `SolanaMobilePlugin`이 공용 실행 경로에 등록되어 있다. Android의 제한된 HTTPS evidence gateway가 인증서 GET과 rank-map GET/JSON POST를 요청 예산·취소 경로에 연결한다. Android 컴파일은 이 통합 판에서 아직 확인되지 않았다. 현재 구현은 fast-finalization notarize aggregate만 검사하며 slow-finalization 경로는 지원하지 않는다.
+
+시험 벡터와 JVM 시험은 어댑터 자체의 기존 검증 범위를 설명한다. 이 기록을 Android 통합판의 빌드·실기기 통과로 해석하면 안 된다.
 
 ## 출처
 

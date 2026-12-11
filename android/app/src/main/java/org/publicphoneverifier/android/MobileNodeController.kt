@@ -77,7 +77,7 @@ internal object MobileRuntimeBindings {
     @Synchronized fun current(context: Context): MobileProviderRegistry {
         if (installed.supportedChains().isEmpty() || !installed.hasTransport()) {
             installed = MobileProviderRegistry(
-                plugins = listOf(bitcoin.BitcoinMobilePlugin(), ethereum.EthereumMobilePlugin()),
+                plugins = listOf(bitcoin.BitcoinMobilePlugin(), ethereum.EthereumMobilePlugin(), solana.alpenglow.SolanaMobilePlugin()),
                 transport = HttpUrlConnectionEvidenceTransport()
             )
         }

@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-production = [root / "core" / "src" / "main", root / "adapters" / "solana-compatible" / "src" / "main"]
+production = [root / "core" / "src" / "main", root / "adapters" / "solana-alpenglow" / "src" / "main"]
 pattern = re.compile(r"https?://[A-Za-z0-9.-]+", re.I)
 hits = []
 for directory in production:

@@ -23,9 +23,9 @@ android {
 
 dependencies {
     implementation(project(":core"))
-    implementation(project(":solana-compatible"))
     implementation(project(":bitcoin-pow"))
     implementation(project(":ethereum-sync-committee"))
+    implementation(project(":solana-alpenglow"))
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.85")

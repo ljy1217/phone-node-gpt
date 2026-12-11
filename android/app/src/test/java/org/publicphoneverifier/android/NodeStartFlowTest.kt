@@ -95,9 +95,9 @@ class NodeStartFlowTest {
         }
     }
 
-    @Test fun legacySolanaAndAlpenglowCannotBeReportedSupportedWithoutAnAlpenglowPlugin() {
+    @Test fun onlyRegisteredAlpenglowChainIdIsRecognizedByTheRuntime() {
         withStore { store ->
-            val solanaChain = ChainRef("solana:mainnet-beta", "mainnet-beta")
+            val solanaChain = solana.alpenglow.SolanaMobilePlugin.CHAIN
             val solanaCheckpoint = ChainCheckpoint(solanaChain, "100", "slot-100")
             val solanaProfile = MobileNodeProfile(
                 NodeProfileStore.profileId(solanaChain),
@@ -106,15 +106,14 @@ class NodeStartFlowTest {
                 listOf(source), budget, true
             )
             store.put(solanaProfile, explicitTrustConfirmation = true)
-            val result = MobileNodeController(store, MobileProviderRegistry()).preflight(solanaProfile.profileId)
-            assertEquals(MobileNodeState.UNAVAILABLE, result?.state)
-            assertEquals("SOLANA_ALPENGLOW_EVIDENCE_PLUGIN_UNAVAILABLE:solana:mainnet-beta", result?.reason)
-
+            val solanaPlugin = solana.alpenglow.SolanaMobilePlugin()
             val ethereumPlugin = ethereum.EthereumMobilePlugin()
-            val registry = MobileProviderRegistry(listOf(ethereumPlugin), transport())
+            val registry = MobileProviderRegistry(listOf(ethereumPlugin, solanaPlugin), transport())
+            val result = MobileNodeController(store, registry).preflight(solanaProfile.profileId)
+            assertEquals(MobileNodeState.UNAVAILABLE, result?.state)
             assertNotNull(registry.plugin(ethereum.EthereumMobilePlugin.CHAIN))
+            assertNotNull(registry.plugin(solana.alpenglow.SolanaMobilePlugin.CHAIN))
             assertNull(registry.plugin(ChainRef("solana-compatible", "mainnet")))
-            assertNull(registry.plugin(ChainRef("solana:mainnet-beta", "mainnet-beta")))
         }
     }
 

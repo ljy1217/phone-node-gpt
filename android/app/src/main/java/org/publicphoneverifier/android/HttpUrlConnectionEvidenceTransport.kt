@@ -49,28 +49,36 @@ internal class HttpUrlConnectionEvidenceTransport(
         control: RunControl,
         reserveSharedBytes: (Long) -> Unit
     ): EvidenceResponse {
-        require(request.method == "GET" && request.payload == null && source.routeKind == "beacon-api") {
-            "HTTP_EVIDENCE_REQUEST_UNSUPPORTED"
+        val payload = request.payload
+        val allowed = when (source.routeKind) {
+            "beacon-api", "solana-alpenglow-certificate" -> request.method == "GET" && payload == null
+            "solana-alpenglow-rankmap" -> request.method == "GET" && payload == null || request.method == "POST" && payload != null
+            else -> false
         }
+        require(allowed) { "HTTP_EVIDENCE_REQUEST_UNSUPPORTED" }
         val base = URI(source.route.trimEnd('/') + "/")
+        val directRpcPost = source.routeKind == "solana-alpenglow-rankmap" && request.method == "POST" && request.operation == "."
         val op = URI(request.operation)
-        require(!op.isAbsolute && op.rawAuthority == null && op.rawUserInfo == null && op.rawFragment == null &&
+        if (!directRpcPost) require(!op.isAbsolute && op.rawAuthority == null && op.rawUserInfo == null && op.rawFragment == null &&
             !op.rawPath.startsWith("/") && op.rawPath.split('/').none { it == "." || it == ".." } &&
             !op.rawPath.contains("%2e", true) && !op.rawPath.contains("%2f", true) && !op.rawPath.contains("%5c", true)) {
             "HTTP_EVIDENCE_OPERATION_INVALID"
         }
-        val target = base.resolve(op)
+        val target = if (directRpcPost) base else base.resolve(op)
         require(target.scheme.equals("https", true) && target.host.equals(base.host, true) && target.port == base.port &&
             target.rawPath.startsWith(base.rawPath)) { "HTTP_EVIDENCE_ROUTE_ESCAPE" }
 
         var attempts = 0
         var retryIndex = 0
         var bytesAcrossAttempts = 0L
+        var sentBytesAcrossAttempts = 0L
         while (true) {
             control.checkActive()
             // Initial attempt plus at most three retries (1s, 2s, 4s).
             if (attempts >= MAX_ATTEMPTS) throw RunLimitException("HTTP_RETRY_ATTEMPT_LIMIT_EXCEEDED")
-            control.reserveAttempt(0)
+            val requestBytes = payload?.size?.toLong() ?: 0L
+            control.reserveAttempt(requestBytes)
+            sentBytesAcrossAttempts = Math.addExact(sentBytesAcrossAttempts, requestBytes)
             attempts++
             val connection = connectionFactory(target.toURL())
             val cancellationRegistration = (control as? ConnectionCancellation)?.register(connection)
@@ -78,14 +86,23 @@ internal class HttpUrlConnectionEvidenceTransport(
             try {
                 connection.instanceFollowRedirects = false
                 connection.useCaches = false
-                connection.requestMethod = "GET"
+                connection.requestMethod = request.method
                 connection.connectTimeout = boundedTimeout(connectTimeoutMillis, control)
                 connection.setRequestProperty("Accept", "application/json")
                 connection.setRequestProperty("User-Agent", "Mobile1-LightClient/1")
+                if (request.method == "POST") {
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    connection.setFixedLengthStreamingMode(payload!!.size)
+                }
                 // Separate connection establishment from response-header reads so each
                 // blocking phase receives only the remaining run time.
                 connection.connect()
                 control.checkActive()
+                if (request.method == "POST") {
+                    connection.outputStream.use { output -> output.write(payload!!) }
+                    control.checkActive()
+                }
                 connection.readTimeout = boundedTimeout(readTimeoutMillis, control)
                 val status = connection.responseCode
                 control.checkActive()
@@ -97,7 +114,7 @@ internal class HttpUrlConnectionEvidenceTransport(
                 control.checkActive()
                 bytesAcrossAttempts += body.size.toLong()
                 response = EvidenceResponse(request.chain, source.identity.sourceId, status, body,
-                    bytesAcrossAttempts, 0, attempts, connection.contentType)
+                    bytesAcrossAttempts, sentBytesAcrossAttempts, attempts, connection.contentType)
             } catch (e: java.net.SocketTimeoutException) {
                 control.checkActive()
                 throw e

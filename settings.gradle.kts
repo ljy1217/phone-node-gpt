@@ -4,5 +4,5 @@ pluginManagement {
 }
 dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { mavenCentral() } }
 rootProject.name = "모바일1"
-include("core", "adapters:solana-compatible", "adapters:bitcoin-pow", "adapters:ethereum-sync-committee", "test")
+include("core", "adapters:bitcoin-pow", "adapters:ethereum-sync-committee", "test")
 include("adapters:solana-alpenglow")
