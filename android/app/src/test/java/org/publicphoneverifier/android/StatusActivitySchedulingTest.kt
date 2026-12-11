@@ -38,20 +38,28 @@ class StatusActivitySchedulingTest {
         assertFalse(maySettleCancellation("other", "CANCEL_REQUESTED", "current", oldGenerationStopped))
     }
 
-    @Test fun screenDoesNotExposeLegacySchedulerOrChargingClaimAndShowsCurrentControls() {
+    @Test fun screenKeepsMultiChainObservationInsideOptInTestSettings() {
         val controller = Robolectric.buildActivity(StatusActivity::class.java).setup()
         try {
-            val text = allViews(controller.get().window.decorView).mapNotNull { view ->
-                when (view) {
-                    is Button -> view.text?.toString()
-                    is TextView -> view.text?.toString()
-                    else -> null
-                }
-            }
+            val root = controller.get().window.decorView
+            val views = allViews(root)
+            val text = views.mapNotNull { view -> when (view) {
+                is Button -> view.text?.toString()
+                is TextView -> view.text?.toString()
+                else -> null
+            } }
             assertFalse(text.any { it.contains("이전 시험용 정기 확인 예약") })
             assertFalse(text.any { it.contains("충전·비종량") || it.contains("충전 중") })
             assertTrue(text.any { it == "검증 시작" })
             assertTrue(text.any { it == "검증 중지" })
+
+            val refresh = views.filterIsInstance<Button>().first { it.text == "BTC · ETH · SOL 팁 새로고침" }
+            val settings = views.filterIsInstance<Button>().first { it.text == "⚙" }
+            assertFalse("Multi-chain RPC observation must be hidden on the customer screen", refresh.isShown)
+            settings.performClick()
+            assertTrue("Multi-chain observation appears only after opening settings", refresh.isShown)
+            settings.performClick()
+            assertFalse("Closing settings stops exposing the internal panel", refresh.isShown)
         } finally {
             controller.pause().stop().destroy()
         }
