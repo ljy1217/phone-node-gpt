@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 14103)
+Total output lines: 925
+
 package org.publicphoneverifier.android
 
 import android.app.Activity
@@ -279,7 +282,7 @@ class StatusActivity : Activity() {
         }
         advanced.addView(liveRefreshButton, lp())
         content.addView(TextView(this).apply {
-            text = "검증 체인 선택"
+            text = "선택된 검증 체인"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.rgb(35, 26, 65))
@@ -312,7 +315,19 @@ class StatusActivity : Activity() {
         choices.addView(bitcoinRadio, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         choices.addView(ethereumRadio, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         choices.addView(solanaRadio, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        content.addView(choices, lp())
+        advanced.addView(TextView(this).apply {
+            text = "내부 시험·설정 · 체인 변경"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(67, 47, 104))
+            setPadding(0, dp(12), 0, 0)
+        }, lp())
+        advanced.addView(TextView(this).apply {
+            text = "한 번에 선택한 체인 프로필 하나만 검증합니다."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.rgb(107, 98, 127))
+        }, lp())
+        advanced.addView(choices, lp())
         startNodeButton = Button(this).apply {
             text = "검증 시작"
             isEnabled = false
@@ -461,89 +476,7 @@ class StatusActivity : Activity() {
         super.onResume()
         mainHandler.removeCallbacks(telemetryRunnable)
         mainHandler.post(telemetryRunnable)
-        liveDashboardActive = ::advancedPanel.isInitialized && advancedPanel.visibility == View.VISIBLE
-        if (liveDashboardActive) refreshLiveChainObservations()
-        if (::status.isInitialized) {
-            if (VerificationRunState.snapshot(getSharedPreferences("node_status_v1", MODE_PRIVATE)).cancelState == "CANCEL_REQUESTED") {
-                // Retry reconciliation after Activity/process recreation. The
-                // prior Activity may have died before WorkManager reported a
-                // terminal WorkInfo.
-                cancelMobileWork()
-            }
-            refresh()
-        }
-    }
-
-    override fun onPause() {
-        liveDashboardActive = false
-        mainHandler.removeCallbacks(liveRefreshRunnable)
-        mainHandler.removeCallbacks(telemetryRunnable)
-        super.onPause()
-    }
-
-    override fun onDestroy() {
-        documentExecutor.shutdownNow()
-        refreshSequence++
-        screenExecutor.shutdown()
-        liveObservationExecutor.shutdownNow()
-        mainHandler.removeCallbacks(liveRefreshRunnable)
-        observedWork?.removeObserver(workObserver)
-        observedWork = null
-        super.onDestroy()
-    }
-
-    private fun refreshLiveChainObservations() {
-        if (!::liveChainStatus.isInitialized || isFinishing || isDestroyed ||
-            !liveObservationInFlight.compareAndSet(false, true)) return
-        val readiness = runCatching { RunReadiness.current(applicationContext) }.getOrNull()
-        if (readiness == null || !RunPolicy.mayRun(readiness.wifi, readiness.unmetered, !readiness.batteryNotLow)) {
-            liveObservationInFlight.set(false)
-            liveRefreshButton.isEnabled = true
-            liveChainStatus.text = "관측 대기 · 비종량 Wi-Fi와 배터리 15% 초과 조건이 필요합니다.\n조건이 맞으면 세 체인을 다시 조회합니다."
-            if (liveDashboardActive) {
-                mainHandler.removeCallbacks(liveRefreshRunnable)
-                mainHandler.postDelayed(liveRefreshRunnable, 30_000L)
-            }
-            return
-        }
-        liveRefreshButton.isEnabled = false
-        liveChainStatus.text = "세 체인의 최신 팁을 조회 중입니다. 조회 값은 암호학적 검증과 별개입니다."
-        liveObservationExecutor.execute {
-            val observations = runCatching { liveObservationMonitor.observe(applicationContext) }
-                .getOrElse { listOf(LiveChainHeadMonitor.Observation("체인", "관측 실패", detail = it.message)) }
-            mainHandler.post {
-                liveObservationInFlight.set(false)
-                if (!isFinishing && !isDestroyed) {
-                    observations.forEach { observation ->
-                        liveChainRows[observation.chain]?.text = buildString {
-                            append(observation.chain).append(" · ").append(observation.state)
-                            if (observation.position != null)
-                                append("\n").append(observation.positionLabel).append(": ").append(observation.position)
-                            if (observation.updatedAtMillis != null)
-                                append("\n관측 시각: ").append(java.text.SimpleDateFormat("HH:mm:ss", Locale.KOREA)
-                                    .format(Date(observation.updatedAtMillis)))
-                            if (!observation.detail.isNullOrBlank()) append("\n").append(observation.detail)
-                        }
-                    }
-                    liveChainStatus.text = "조회 시각: ${SimpleDateFormat("HH:mm:ss", Locale.KOREA).format(Date())} · 공개 출처 관측이며 증명 검증과 구분됩니다."
-                    liveRefreshButton.isEnabled = true
-                    if (liveDashboardActive) {
-                        mainHandler.removeCallbacks(liveRefreshRunnable)
-                        mainHandler.postDelayed(liveRefreshRunnable, 30_000L)
-                    }
-                }
-            }
-        }
-    }
-
-    private fun fillBitcoinDefaults() {
-        source1.setText(BitcoinDefaults.SOURCE_ONE); source2.setText(BitcoinDefaults.SOURCE_TWO)
-        val anchor = CheckpointStore(this).getOrCreateDefault()
-        checkpointHeight.setText(anchor.height.toString()); checkpointHash.setText(anchor.hash)
-    }
-
-    private fun saveBitcoinSettings() = runCatching {
-        NodePreferences.saveBitcoin(this, source1.text.toString(), source2.text.toString(), checkpointHeight.text.toString(), checkpointHash.text.toString())
+       …1103 tokens truncated…oString(), source2.text.toString(), checkpointHeight.text.toString(), checkpointHash.text.toString())
         toast("비트코인 설정을 저장했습니다")
         refresh()
     }.onFailure { toast(it.message ?: "설정 저장 실패") }
