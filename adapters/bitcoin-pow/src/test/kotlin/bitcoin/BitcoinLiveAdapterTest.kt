@@ -179,6 +179,62 @@ class BitcoinLiveAdapterTest {
         assertTrue(fetched.reasons.any { it.contains("TRUST_CHECKPOINT_MISMATCH") || it.contains("CHECKPOINT_SOURCE_DISAGREEMENT") })
     }
 
+    @Test fun mobileProfileRuntimeVerifiesBitcoinHeadersThroughBoundedExchange() {
+        val plugin = BitcoinMobilePlugin(confirmationDepth = 2, maxHeadersPerRun = 6)
+        val chain = plugin.descriptor.chain
+        val current = ChainCheckpoint(chain, BASE.toString(), BASE_HASH)
+        val anchor = TrustAnchor(chain, current, "test-bitcoin-anchor", BitcoinMobilePlugin.trustFormatPayload())
+        val profileSources = sources.mapIndexed { i, route ->
+            SourceDescriptor(SourceIdentity("btc-$i", "operator-$i", "bitcoin-mainnet", IdentityAssurance.CONFIGURED_REGISTRY), route, BitcoinMobilePlugin.ROUTE_KIND)
+        }
+        val fakeHttp = FakeHttp(chain(6))
+        val transport = object : EvidenceTransport {
+            override fun exchange(source: SourceDescriptor, request: EvidenceRequest, control: RunControl): EvidenceResponse {
+                control.reserveAttempt(0)
+                val response = fakeHttp.get("${source.route}/${request.operation}", 10, request.maxResponseBytes)
+                control.recordReceived(response.bodySize.toLong())
+                return EvidenceResponse(request.chain, source.identity.sourceId, response.status,
+                    response.body, response.bodySize.toLong(), 0, 1)
+            }
+        }
+        val result = MobileVerifier(mapOf(chain to plugin), transport).verify(
+            MobileVerificationRequest(anchor, current, profileSources,
+                RunBudget(256, 512, 2_000_000, 2_000_000, 0, 300_000))
+        )
+        assertEquals(ResultStatus.VERIFIED, result.status, result.reasons.toString())
+        assertEquals(ResultStatus.VERIFIED, result.proofStatus)
+        assertEquals(BASE + 5, result.candidateUpdate?.candidate?.position?.toLong())
+        assertTrue(result.requestCount > 0)
+        assertNotNull(result.verifiedRecord)
+    }
+
+    @Test fun mobileProfileRuntimeDoesNotAcceptDisagreeingBitcoinSources() {
+        val plugin = BitcoinMobilePlugin(confirmationDepth = 1, maxHeadersPerRun = 6)
+        val chain = plugin.descriptor.chain
+        val current = ChainCheckpoint(chain, BASE.toString(), BASE_HASH)
+        val anchor = TrustAnchor(chain, current, "test-bitcoin-anchor", BitcoinMobilePlugin.trustFormatPayload())
+        val profileSources = sources.mapIndexed { i, route ->
+            SourceDescriptor(SourceIdentity("btc-$i", "operator-$i", "bitcoin-mainnet", IdentityAssurance.CONFIGURED_REGISTRY), route, BitcoinMobilePlugin.ROUTE_KIND)
+        }
+        val fakeHttp = FakeHttp(chain(6), disagreeTip = true)
+        val transport = object : EvidenceTransport {
+            override fun exchange(source: SourceDescriptor, request: EvidenceRequest, control: RunControl): EvidenceResponse {
+                control.reserveAttempt(0)
+                val response = fakeHttp.get("${source.route}/${request.operation}", 10, request.maxResponseBytes)
+                control.recordReceived(response.bodySize.toLong())
+                return EvidenceResponse(request.chain, source.identity.sourceId, response.status,
+                    response.body, response.bodySize.toLong(), 0, 1)
+            }
+        }
+        val result = MobileVerifier(mapOf(chain to plugin), transport).verify(
+            MobileVerificationRequest(anchor, current, profileSources,
+                RunBudget(256, 512, 2_000_000, 2_000_000, 0, 300_000))
+        )
+        assertEquals(ResultStatus.MISMATCH, result.status, result.reasons.toString())
+        assertNotEquals(ResultStatus.VERIFIED, result.proofStatus)
+        assertNull(result.verifiedRecord)
+    }
+
     private fun config(checkpointHash: String = BASE_HASH, confirmationDepth: Int = 1,
         maxHeadersPerRun: Int = 2016, dataLimitBytes: Long = 2_000_000) = BitcoinLiveConfig(
         sources, BASE, checkpointHash, confirmationDepth, maxHeadersPerRun, dataLimitBytes)

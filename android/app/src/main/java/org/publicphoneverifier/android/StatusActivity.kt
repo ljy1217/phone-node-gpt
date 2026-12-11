@@ -233,6 +233,7 @@ class StatusActivity : Activity() {
         bitcoinPanel.addView(checkpointHeight, lp()); bitcoinPanel.addView(checkpointHash, lp())
         bitcoinPanel.addView(Button(this).apply { text = "기본값 채우기"; setOnClickListener { fillBitcoinDefaults() } }, lp())
         bitcoinPanel.addView(Button(this).apply { text = "비트코인 설정 저장"; setOnClickListener { saveBitcoinSettings() } }, lp())
+        bitcoinPanel.addView(Button(this).apply { text = "비트코인 검증 프로필 만들기"; setOnClickListener { saveBitcoinProfile() } }, lp())
         advanced.addView(bitcoinPanel, lp())
 
         ethereumPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -386,6 +387,24 @@ class StatusActivity : Activity() {
         toast("비트코인 설정을 저장했습니다")
         refresh()
     }.onFailure { toast(it.message ?: "설정 저장 실패") }
+
+    private fun saveBitcoinProfile() = runCatching {
+        NodePreferences.saveBitcoin(this, source1.text.toString(), source2.text.toString(), checkpointHeight.text.toString(), checkpointHash.text.toString())
+        val profile = BitcoinProfileFactory.create(NodePreferences.bitcoin(this))
+        val checkpoint = profile.anchor.checkpoint
+        val sources = profile.sources.joinToString("\n") { "${it.identity.operatorId}: ${it.route}" }
+        val message = "체인: Bitcoin Mainnet\n신뢰 체크포인트 높이: ${checkpoint.position}\n블록 해시: ${checkpoint.blockId}\n확정 깊이: 6개 블록\n한 번의 검증에서 최대 6개 헤더를 확인합니다.\n\n앱 registry가 식별한 Esplora 출처:\n$sources\n\n이 시작 체크포인트를 신뢰하려면 높이와 해시를 직접 대조해야 합니다."
+        AlertDialog.Builder(this).setTitle("비트코인 신뢰 시작점 확인")
+            .setMessage(message)
+            .setNegativeButton("취소", null)
+            .setPositiveButton("확인하고 프로필 저장") { _, _ -> runCatching {
+                NodeProfileStore(this).put(profile.copy(trustConfirmed = true), explicitTrustConfirmation = true)
+                NodePreferences.saveChain(this, ChainChoice.BITCOIN)
+                cancelMobileWork()
+            }.onSuccess { toast("비트코인 증명 검증 프로필을 공통 실행 경로에 등록했습니다"); refresh() }
+                .onFailure { toast(it.message ?: "프로필 저장 실패") } }
+            .show()
+    }.onFailure { toast(it.message ?: "비트코인 프로필 생성 실패") }
 
     private fun saveEthereumSettings() = runCatching {
         saveEthereumSettingsOrThrow()
