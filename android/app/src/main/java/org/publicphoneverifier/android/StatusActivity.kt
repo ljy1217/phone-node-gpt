@@ -1,7 +1,6 @@
 package org.publicphoneverifier.android
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
@@ -48,6 +47,9 @@ internal fun maySettleCancellation(
 
 /** One native settings/status screen; it exposes no signing control or WebView. */
 class StatusActivity : Activity() {
+    private val profileConfirmation by lazy {
+        ProfileConfirmationCoordinator(this, ::cancelMobileWork, ::toast, ::refresh)
+    }
     companion object {
         private const val MOBILE_WORK_NAME = SelectedNodeWork.UNIQUE_NAME
         private const val TELEMETRY_REFRESH_MILLIS = 1_000L
@@ -629,37 +631,13 @@ class StatusActivity : Activity() {
     private fun saveBitcoinProfile() = runCatching {
         NodePreferences.saveBitcoin(this, source1.text.toString(), source2.text.toString(), checkpointHeight.text.toString(), checkpointHash.text.toString())
         val profile = BitcoinProfileFactory.create(NodePreferences.bitcoin(this))
-        val checkpoint = profile.anchor.checkpoint
-        val sources = profile.sources.joinToString("\n") { "${it.identity.operatorId}: ${it.route}" }
-        val message = "체인: Bitcoin Mainnet\n신뢰 체크포인트 높이: ${checkpoint.position}\n블록 해시: ${checkpoint.blockId}\n확정 깊이: 6개 블록\n한 번의 검증에서 최대 6개 헤더를 확인합니다.\n\n앱 registry가 식별한 Esplora 출처:\n$sources\n\n이 시작 체크포인트를 신뢰하려면 높이와 해시를 직접 대조해야 합니다."
-        AlertDialog.Builder(this).setTitle("비트코인 신뢰 시작점 확인")
-            .setMessage(message)
-            .setNegativeButton("취소", null)
-            .setPositiveButton("확인하고 프로필 저장") { _, _ -> runCatching {
-                NodeProfileStore(this).put(profile.copy(trustConfirmed = true), explicitTrustConfirmation = true)
-                NodePreferences.saveChain(this, ChainChoice.BITCOIN)
-                cancelMobileWork()
-            }.onSuccess { toast("비트코인 증명 검증 프로필을 공통 실행 경로에 등록했습니다"); refresh() }
-                .onFailure { toast(it.message ?: "프로필 저장 실패") } }
-            .show()
+        profileConfirmation.confirmBitcoin(profile)
     }.onFailure { toast(it.message ?: "비트코인 프로필 생성 실패") }
 
     private fun saveEthereumSettings() = runCatching {
         saveEthereumSettingsOrThrow()
         val profile = EthereumProfileFactory.create(EthereumPreferences.load(this))
-        val sourceSummary = profile.sources.joinToString("\n") { "${it.identity.operatorId}: ${it.route}" }
-        val checkpoint = profile.anchor.checkpoint
-        val message = "체인: Ethereum Mainnet\n체크포인트 slot: ${checkpoint.position}\n확정 root: ${checkpoint.blockId}\nsync committee period: ${ethereumPeriod.text}\n\n앱 registry가 식별한 공개 출처:\n$sourceSummary\n\n출처 운영자 확인은 HTTP 통신 경로의 식별이며, 서명·Merkle 증거는 휴대폰에서 별도로 검증합니다. 입력한 체크포인트를 신뢰 시작점으로 선택하면 되돌아갈 수 없습니다. 직접 대조한 경우에만 계속하세요."
-        AlertDialog.Builder(this).setTitle("신뢰 시작점 확인")
-            .setMessage(message)
-            .setNegativeButton("취소", null)
-            .setPositiveButton("확인하고 실행 프로필 저장") { _, _ -> runCatching {
-                NodeProfileStore(this).put(profile.copy(trustConfirmed = true), explicitTrustConfirmation = true)
-                NodePreferences.saveChain(this, ChainChoice.ETHEREUM)
-                cancelMobileWork()
-            }.onSuccess { toast("이더리움 프로필을 공통 검증 엔진에 등록했습니다"); refresh() }
-                .onFailure { toast(it.message ?: "프로필 저장 실패") } }
-            .show()
+        profileConfirmation.confirmEthereum(profile, ethereumPeriod.text.toString())
     }.onFailure { toast(it.message ?: "설정 또는 체크포인트 오류") }
 
     private fun saveEthereumSettingsOrThrow() = EthereumPreferences.save(this,
@@ -684,37 +662,11 @@ class StatusActivity : Activity() {
             solanaTrustedEpoch.text.toString().trim().toLongOrNull() ?: error("SOLANA_TRUSTED_EPOCH_INVALID"),
             solanaTrustedHash.text.toString().trim()
         ))
-        val summary = "네트워크: Solana Mainnet Beta\n시작 슬롯: ${profile.current.position}\n시작 블록 ID: ${profile.current.blockId}\nrank map epoch: ${solanaTrustedEpoch.text}\nrank map SHA-256: ${solanaTrustedHash.text}\n\n인증서 피드 2개와 rank map 출처 2개를 서로 독립된 곳에서 확보했는지 확인하세요. 출처 일치만으로 정직성이 증명되지는 않습니다. 체크포인트와 rank map 해시를 별도 경로에서 직접 대조한 경우에만 저장하세요."
-        AlertDialog.Builder(this).setTitle("솔라나 신뢰 시작점 확인")
-            .setMessage(summary).setNegativeButton("취소", null)
-            .setPositiveButton("확인하고 프로필 저장") { _, _ -> runCatching {
-                NodeProfileStore(this).put(profile.copy(trustConfirmed = true), explicitTrustConfirmation = true)
-                NodePreferences.saveChain(this, ChainChoice.SOLANA_COMPAT)
-                cancelMobileWork()
-            }.onSuccess { toast("Solana Alpenglow 프로필을 공통 검증 경로에 등록했습니다"); refresh() }
-                .onFailure { toast(it.message ?: "프로필 저장 실패") } }
-            .show()
+        profileConfirmation.confirmSolana(profile, solanaTrustedEpoch.text.toString(), solanaTrustedHash.text.toString())
     }.onFailure { toast(it.message ?: "솔라나 프로필 생성 실패") }
 
     private fun chooseMobileProfile() {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE), profileRequest)
-    }
-
-    private fun showProfileConfirmation(profile: MobileNodeProfile) {
-        val sources = profile.sources.joinToString("\n") { "• ${it.identity.sourceId}: ${it.route} (운영자 표시는 사용자 제공)" }
-        val message = "체인: ${profile.chain.chainId}\n네트워크: ${profile.chain.networkId}\n신뢰 앵커: ${profile.anchor.anchorId}\n체크포인트: ${profile.anchor.checkpoint.position} / ${profile.anchor.checkpoint.blockId}\n\n출처:\n$sources\n\n이 파일의 체크포인트는 자동으로 신뢰되지 않습니다. 출처 주소만으로 독립 운영이 증명되지 않습니다. 위 신뢰 시작점이 맞는지 별도로 확인한 뒤 저장하세요."
-        AlertDialog.Builder(this).setTitle("신뢰 시작점 직접 확인")
-            .setMessage(message)
-            .setNegativeButton("취소", null)
-            .setPositiveButton("확인하고 저장") { _, _ -> runCatching {
-                val confirmed = profile.copy(trustConfirmed = true)
-                NodeProfileStore(this).put(confirmed, explicitTrustConfirmation = true)
-            }.onSuccess {
-                runCatching { cancelMobileWork() }
-                toast("프로필 저장됨. 플러그인 지원 여부를 확인합니다."); refresh()
-            }
-                .onFailure { toast(it.message ?: "프로필 저장 실패") } }
-            .show()
     }
 
     @Deprecated("Use Activity Result API in a later UI-only change")
@@ -731,7 +683,7 @@ class StatusActivity : Activity() {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     parsed.onSuccess { value ->
-                        showProfileConfirmation(value as MobileNodeProfile)
+                        profileConfirmation.confirmImported(value as MobileNodeProfile)
                     }.onFailure { toast(it.message ?: "문서 파일을 읽을 수 없습니다") }
                 }
             }
