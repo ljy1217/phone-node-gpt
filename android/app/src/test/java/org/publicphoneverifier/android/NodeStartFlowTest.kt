@@ -5,6 +5,8 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
+import android.widget.RadioButton
 import android.widget.TextView
 import core.ChainCheckpoint
 import core.ChainPlugin
@@ -379,6 +381,30 @@ class NodeStartFlowTest {
                 assertFalse(text.any { it.contains("신뢰 시작점   978000") })
                 activity.pause().stop().destroy()
             } finally {
+                MobileRuntimeBindings.install(MobileProviderRegistry())
+                prefs.edit().clear().commit()
+            }
+        }
+    }
+
+    @Test fun firstSolanaSetupShortcutOpensSolanaFieldsWithoutCreatingAProfile() {
+        withStore { store ->
+            val context = RuntimeEnvironment.getApplication()
+            val prefs = context.getSharedPreferences("node_status_v1", Context.MODE_PRIVATE)
+            prefs.edit().clear().commit()
+            MobileRuntimeBindings.install(MobileProviderRegistry())
+            var activity: org.robolectric.android.controller.ActivityController<StatusActivity>? = null
+            try {
+                activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                allViews(activity.get().window.decorView).filterIsInstance<Button>()
+                    .single { it.text.toString() == "첫 시험: 솔라나 프로필 설정" }.performClick()
+                awaitText(activity, "Alpenglow 빠른 최종화 증명")
+                val views = allViews(activity.get().window.decorView)
+                assertTrue(views.filterIsInstance<RadioButton>().single { it.text.toString() == "SOL" }.isChecked)
+                assertTrue(views.filterIsInstance<EditText>().any { it.hint?.contains("인증서 피드 1") == true && it.isShown })
+                assertNull("opening setup must not create a profile", store.selected())
+            } finally {
+                activity?.let { runCatching { it.pause().stop().destroy() } }
                 MobileRuntimeBindings.install(MobileProviderRegistry())
                 prefs.edit().clear().commit()
             }

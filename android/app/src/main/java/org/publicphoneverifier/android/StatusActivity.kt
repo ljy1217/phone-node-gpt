@@ -401,6 +401,21 @@ class StatusActivity : Activity() {
                 refreshLiveChainObservations()
             }
         }, lp())
+        content.addView(Button(this).apply {
+            text = "첫 시험: 솔라나 프로필 설정"
+            isAllCaps = false
+            setTextColor(Color.rgb(85, 49, 143))
+            background = roundedSurface(Color.WHITE, 16)
+            setOnClickListener {
+                advancedPanel.visibility = View.VISIBLE
+                liveDashboardActive = false
+                mainHandler.removeCallbacks(liveRefreshRunnable)
+                solanaRadio.isChecked = true
+                scroll.post {
+                    scroll.smoothScrollTo(0, maxOf(0, advancedPanel.top + solanaPanel.top - dp(64)))
+                }
+            }
+        }, lp())
         content.addView(advanced, lp())
         advanced.addView(TextView(this).apply {
             text = "체인별 공개 출처와 신뢰 시작점을 설정합니다. 입력한 값은 별도 확인을 거쳐야 하며, 출처 일치만으로 암호학적 증명이 되지 않습니다."
@@ -456,7 +471,7 @@ class StatusActivity : Activity() {
 
         solanaPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         solanaPanel.addView(TextView(this).apply {
-            text = "Alpenglow 빠른 최종화 증명만 확인합니다. 서로 다른 인증서 피드 2개와 rank map 출처 2개, 직접 대조한 rank map SHA-256 앵커가 필요합니다."
+            text = "첫 시험은 Solana Mainnet Beta입니다. 인증서 피드 2개와 rank map 출처 2개, 직접 대조한 시작 슬롯·블록 ID·rank map SHA-256이 필요합니다. 테스트 숫자를 신뢰 시작점으로 쓰지 마세요. Alpenglow 빠른 최종화 증명만 확인합니다."
             textSize = 15f
         }, lp())
         solanaCert1 = EditText(this).apply { hint = "Alpenglow 인증서 피드 1 (HTTPS)"; inputType = 33 }
