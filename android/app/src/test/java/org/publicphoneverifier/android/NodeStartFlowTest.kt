@@ -86,12 +86,15 @@ class NodeStartFlowTest {
             val controller = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
             try {
                 val activity = controller.get()
-                val coordinator = ProfileConfirmationCoordinator(activity, {}, {}, {})
+                var message: String? = null
+                val coordinator = ProfileConfirmationCoordinator(activity, {}, { message = it }, {})
                 coordinator.confirmImported(profile())
                 assertNull("opening the confirmation must not save the profile", store.selected())
                 ShadowAlertDialog.getLatestAlertDialog()
                     .getButton(AlertDialog.BUTTON_POSITIVE)
                     .performClick()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                assertEquals("프로필 저장됨. 플러그인 지원 여부를 확인합니다.", message)
                 assertTrue(requireNotNull(store.selected()).trustConfirmed)
             } finally {
                 controller.pause().stop().destroy()
