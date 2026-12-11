@@ -32,6 +32,53 @@ class SolanaAlpenglowAdapterTest {
         assertEquals(4, transport.certificateReads)
     }
 
+    @Test fun `actual certificate reaches core verified record through mobile plugin gateway`() {
+        val trusted = anchor()
+        val plugin = SolanaMobilePlugin()
+        val chain = SolanaMobilePlugin.CHAIN
+        val current = ChainCheckpoint(chain, "478807912", blockId)
+        val trustAnchor = TrustAnchor(chain, current, "test-user-pinned-rankmap-v1",
+            SolanaMobilePlugin.trustPinPayload(trusted.epoch, trusted.commitmentHash))
+        val sources = listOf(
+            SourceDescriptor(SourceIdentity("solana-cert-0", "pipe-a", "solana-mainnet-beta", IdentityAssurance.USER_DECLARED),
+                base, SolanaMobilePlugin.CERTIFICATE_ROUTE),
+            SourceDescriptor(SourceIdentity("solana-cert-1", "pipe-b", "solana-mainnet-beta", IdentityAssurance.USER_DECLARED),
+                secondBase, SolanaMobilePlugin.CERTIFICATE_ROUTE),
+            SourceDescriptor(SourceIdentity("solana-rankmap-0", "pipe-a", "solana-mainnet-beta", IdentityAssurance.USER_DECLARED),
+                base, SolanaMobilePlugin.RANKMAP_ROUTE),
+            SourceDescriptor(SourceIdentity("solana-rankmap-1", "solana-rpc", "solana-mainnet-beta", IdentityAssurance.USER_DECLARED),
+                "https://api.mainnet-beta.solana.com", SolanaMobilePlugin.RANKMAP_ROUTE)
+        )
+        val transport = object : EvidenceTransport {
+            override fun exchange(source: SourceDescriptor, request: EvidenceRequest, control: RunControl): EvidenceResponse {
+                val body = when {
+                    request.method == "POST" -> rpcRankMap
+                    source.identity.sourceId == "solana-rankmap-0" -> pipeRankMap
+                    request.operation == "index.json" ->
+                        """{"cluster":"mainnet-beta","newest_finalized":{"slot":478807913,"block_id":"$blockId"}}"""
+                    request.operation == "478807913.json?signers=1" -> certificate
+                    else -> error("Unexpected mobile evidence route: ${request.sourceId}/${request.operation}")
+                }.toByteArray()
+                val sent = request.payload?.size?.toLong() ?: 0L
+                control.reserveAttempt(sent)
+                control.recordReceived(body.size.toLong())
+                return EvidenceResponse(request.chain, request.sourceId, 200, body,
+                    body.size.toLong(), sent, 1, "application/json")
+            }
+        }
+        val result = MobileVerifier(mapOf(chain to plugin), transport).verify(
+            MobileVerificationRequest(trustAnchor, current, sources,
+                RunBudget(32, 64, 512_000, 1_800_000, 64_000, 180_000))
+        )
+
+        assertEquals(ResultStatus.VERIFIED, result.status, result.reasons.toString())
+        assertEquals(ResultStatus.VERIFIED, result.proofStatus)
+        assertEquals(478807913L, result.verifiedRecord?.verifiedCheckpoint?.position?.toLong())
+        assertEquals(blockId, result.verifiedRecord?.verifiedCheckpoint?.blockId)
+        assertNotNull(result.candidateUpdate)
+        assertTrue(result.requestCount > 0)
+    }
+
     @Test fun `certificate tip and proof must match across both configured hosts`() {
         val transport = FixtureTransport(certificate, pipeRankMap, rpcRankMap, secondTipBlockId = "11111111111111111111111111111111")
         val adapter = adapter(transport)
