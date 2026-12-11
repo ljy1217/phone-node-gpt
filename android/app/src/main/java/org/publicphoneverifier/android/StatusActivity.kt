@@ -395,7 +395,9 @@ class StatusActivity : Activity() {
                 advancedPanel.visibility = View.VISIBLE
                 liveDashboardActive = true
                 mainHandler.removeCallbacks(liveRefreshRunnable)
-                scroll.post { scroll.smoothScrollTo(0, advancedPanel.top) }
+                scroll.post {
+                    scroll.smoothScrollTo(0, maxOf(0, advancedPanel.top + choices.top - dp(64)))
+                }
                 refreshLiveChainObservations()
             }
         }, lp())
