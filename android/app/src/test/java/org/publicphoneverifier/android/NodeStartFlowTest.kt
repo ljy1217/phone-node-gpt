@@ -1,5 +1,6 @@
 package org.publicphoneverifier.android
 
+import android.app.AlertDialog
 import android.content.Context
 import android.os.Looper
 import android.view.View
@@ -33,6 +34,7 @@ import org.json.JSONObject
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
+import org.robolectric.shadows.ShadowAlertDialog
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -76,6 +78,24 @@ class NodeStartFlowTest {
             val imported = NodeProfileStore(RuntimeEnvironment.getApplication()).parseUntrustedImport(raw)
             assertFalse(imported.trustConfirmed)
             assertEquals(IdentityAssurance.USER_DECLARED, imported.sources.single().identity.assurance)
+        }
+    }
+
+    @Test fun importedProfileIsStoredOnlyAfterExplicitConfirmation() {
+        withStore { store ->
+            val controller = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+            try {
+                val activity = controller.get()
+                val coordinator = ProfileConfirmationCoordinator(activity, {}, {}, {})
+                coordinator.confirmImported(profile())
+                assertNull("opening the confirmation must not save the profile", store.selected())
+                ShadowAlertDialog.getLatestAlertDialog()
+                    .getButton(AlertDialog.BUTTON_POSITIVE)
+                    .performClick()
+                assertTrue(requireNotNull(store.selected()).trustConfirmed)
+            } finally {
+                controller.pause().stop().destroy()
+            }
         }
     }
 
