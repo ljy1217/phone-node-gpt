@@ -106,7 +106,8 @@ class SolanaMobilePlugin : EvidenceWorkflowPlugin {
         val point = adapter.latestFinalized()
         require(point.height > height) { "SOLANA_FINALIZED_SLOT_NOT_FORWARD" }
         val fetched = adapter.fetchEvidence(point)
-        val evidence = fetched.evidence ?: error(fetched.reasons.firstOrNull() ?: "SOLANA_EVIDENCE_MISSING")
+        val evidence = fetched.evidence as? FinalityEvidence.CommitteeSignatures
+            ?: error(fetched.reasons.firstOrNull() ?: "SOLANA_EVIDENCE_MISSING")
         val verified = adapter.evidenceVerifier.assess(evidence, trust, SignatureVerifier { _, _, _, _ -> false })
         val blockHash = evidence.checkpoint.blockHash
         require(verified.checkpoint == evidence.checkpoint && verified.evidenceDigest.isNotBlank() &&
