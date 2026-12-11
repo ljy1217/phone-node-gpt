@@ -38,7 +38,7 @@ class StatusActivitySchedulingTest {
         assertFalse(maySettleCancellation("other", "CANCEL_REQUESTED", "current", oldGenerationStopped))
     }
 
-    @Test fun screenDoesNotExposeTheLegacyPeriodicSchedulerOrChargingClaim() {
+    @Test fun screenDoesNotExposeLegacySchedulerOrChargingClaimAndShowsCurrentControls() {
         val controller = Robolectric.buildActivity(StatusActivity::class.java).setup()
         try {
             val text = allViews(controller.get().window.decorView).mapNotNull { view ->
@@ -50,7 +50,8 @@ class StatusActivitySchedulingTest {
             }
             assertFalse(text.any { it.contains("이전 시험용 정기 확인 예약") })
             assertFalse(text.any { it.contains("충전·비종량") || it.contains("충전 중") })
-            assertTrue(text.any { it.contains("이전 시험 설정") && it.contains("검증 작업은 예약되지 않습니다") })
+            assertTrue(text.any { it == "검증 시작" })
+            assertTrue(text.any { it == "검증 중지" })
         } finally {
             controller.pause().stop().destroy()
         }

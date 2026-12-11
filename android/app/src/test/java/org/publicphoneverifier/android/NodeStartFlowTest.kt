@@ -146,7 +146,7 @@ class NodeStartFlowTest {
                 val activity = activityController.get()
                 awaitText(activityController, "출처 운영자 그룹이 신뢰 registry에 등록되지 않았습니다")
                 val views = allViews(activity.window.decorView)
-                val start = views.filterIsInstance<Button>().single { it.text.toString() == "노드 시작" }
+                val start = views.filterIsInstance<Button>().single { it.text.toString() == "검증 시작" }
                 val explanation = views.filterIsInstance<TextView>().first { it.text.toString().contains("시작 불가:") }
                 assertFalse("policy-incomplete profile must not enable start", start.isEnabled)
                 assertTrue(explanation.text.toString().contains("출처 운영자 그룹이 신뢰 registry에 등록되지 않았습니다"))
@@ -248,7 +248,7 @@ class NodeStartFlowTest {
                 val activity = activityController.get()
                 awaitText(activityController, "정책 사전검사 통과")
                 val views = allViews(activity.window.decorView)
-                val start = views.filterIsInstance<Button>().single { it.text.toString() == "노드 시작" }
+                val start = views.filterIsInstance<Button>().single { it.text.toString() == "검증 시작" }
                 val summary = views.filterIsInstance<TextView>().first { it.text.toString().contains("정책 사전검사 통과") }
                 assertTrue("passing policy preflight enables the start action", start.isEnabled)
                 assertTrue(summary.text.toString().contains("OS가 지연할 수 있습니다"))
@@ -379,7 +379,7 @@ class NodeStartFlowTest {
             try {
                 val activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
                 allViews(activity.get().window.decorView).filterIsInstance<Button>()
-                    .single { it.text.toString() == "노드 시작" }.performClick()
+                    .single { it.text.toString() == "검증 시작" }.performClick()
                 awaitText(activity, "현재 실행 결과 없음")
                 assertFalse(prefs.contains("lastResultProfileId"))
                 assertFalse(prefs.contains("lastConfirmedHeight"))
@@ -451,13 +451,13 @@ class NodeStartFlowTest {
                 awaitStatus(activity, "프로필 사전검사 중", "현재 실행 결과 없음")
                 assertTrue("recreated screen should allow cancelling preflight", allViews(
                     activity.get().window.decorView
-                ).filterIsInstance<Button>().single { it.text.toString() == "모바일 검증 중지" }.isEnabled)
+                ).filterIsInstance<Button>().single { it.text.toString() == "검증 중지" }.isEnabled)
                 activity.pause().stop().destroy()
                 activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
                 awaitStatus(activity, "프로필 사전검사 중")
                 assertTrue("pending preflight should remain cancellable after recreation", allViews(
                     activity.get().window.decorView
-                ).filterIsInstance<Button>().single { it.text.toString() == "모바일 검증 중지" }.isEnabled)
+                ).filterIsInstance<Button>().single { it.text.toString() == "검증 중지" }.isEnabled)
             } finally {
                 activity?.let { runCatching { it.pause().stop().destroy() } }
                 MobileRuntimeBindings.install(MobileProviderRegistry())
@@ -490,7 +490,7 @@ class NodeStartFlowTest {
                 activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
                 assertTrue("background preflight did not start", entered.await(2, TimeUnit.SECONDS))
                 val start = allViews(activity.get().window.decorView).filterIsInstance<Button>()
-                    .single { it.text.toString() == "노드 시작" }
+                    .single { it.text.toString() == "검증 시작" }
                 start.isEnabled = true
                 start.performClick()
                 assertEquals("STARTING", VerificationRunState.snapshot(prefs).status)
