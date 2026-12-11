@@ -373,12 +373,31 @@ class StatusActivity : Activity() {
             setOnClickListener { stopMobileNode() }
         }
         content.addView(stopNodeButton, lp())
+        content.addView(TextView(this).apply {
+            text = "검증을 시작하려면 체인 프로필이 필요합니다. 기존 프로필을 가져오거나, 설정에서 체인과 신뢰 시작점을 입력해 직접 만들 수 있습니다."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Color.rgb(90, 79, 114))
+            setPadding(dp(4), dp(6), dp(4), dp(2))
+        }, lp())
         content.addView(Button(this).apply {
-            text = "체인 검증 프로필 가져오기 (최초 1회)"
+            text = "기존 체인 프로필 가져오기"
             isAllCaps = false
             setTextColor(Color.rgb(85, 49, 143))
             background = roundedSurface(Color.WHITE, 16)
             setOnClickListener { chooseMobileProfile() }
+        }, lp())
+        content.addView(Button(this).apply {
+            text = "체인 프로필 만들기 · 설정 열기"
+            isAllCaps = false
+            setTextColor(Color.rgb(85, 49, 143))
+            background = roundedSurface(Color.WHITE, 16)
+            setOnClickListener {
+                advancedPanel.visibility = View.VISIBLE
+                liveDashboardActive = true
+                mainHandler.removeCallbacks(liveRefreshRunnable)
+                scroll.post { scroll.smoothScrollTo(0, advancedPanel.top) }
+                refreshLiveChainObservations()
+            }
         }, lp())
         content.addView(advanced, lp())
         advanced.addView(TextView(this).apply {
@@ -814,7 +833,7 @@ class StatusActivity : Activity() {
     }
 
     private fun readinessMessage(status: MobileNodeStatus): String = when (status.reason.substringBefore(':')) {
-        "USER_CONFIRMED_PROFILE_REQUIRED" -> "사용자가 확인한 프로필을 가져오세요"
+        "USER_CONFIRMED_PROFILE_REQUIRED" -> "검증을 시작하려면 기존 프로필을 가져오거나 체인 설정에서 새 프로필을 만들어야 합니다"
         "USER_PROFILE_INVALID" -> "프로필을 읽을 수 없습니다"
         "START_POINT_NOT_USER_CONFIRMED" -> "신뢰 시작점에 대한 사용자 확인이 필요합니다"
         "CHAIN_PLUGIN_UNAVAILABLE" -> "이 체인의 검증 플러그인이 앱에 없습니다"
