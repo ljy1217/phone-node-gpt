@@ -86,6 +86,7 @@ class StatusActivity : Activity() {
     private lateinit var ethereumRoot: EditText
     private lateinit var ethereumPeriod: EditText
     private lateinit var ethereumSlot: EditText
+    private lateinit var advancedPanel: LinearLayout
     private val profileRequest = 443
     private val documentExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "mobile1-document-import").apply { isDaemon = true }
@@ -162,6 +163,7 @@ class StatusActivity : Activity() {
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         }
         val advanced = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        advancedPanel = advanced
         val brandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
@@ -190,7 +192,12 @@ class StatusActivity : Activity() {
             background = roundedSurface(Color.WHITE, 16)
             setOnClickListener {
                 advanced.visibility = if (advanced.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-                if (advanced.visibility == View.VISIBLE) scroll.post { scroll.smoothScrollTo(0, advanced.top) }
+                liveDashboardActive = advanced.visibility == View.VISIBLE
+                mainHandler.removeCallbacks(liveRefreshRunnable)
+                if (liveDashboardActive) {
+                    scroll.post { scroll.smoothScrollTo(0, advanced.top) }
+                    refreshLiveChainObservations()
+                }
             }
         }, LinearLayout.LayoutParams(dp(52), dp(48)))
         content.addView(brandRow, lp())
@@ -229,15 +236,15 @@ class StatusActivity : Activity() {
             background = roundedSurface(Color.WHITE, 20)
         }
         content.addView(deviceTelemetry, lp())
-        content.addView(TextView(this).apply {
-            text = "체인 상태 관측"
+        advanced.addView(TextView(this).apply {
+            text = "내부 시험 도구 · 다중 체인 팁 관측"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.rgb(35, 26, 65))
             setPadding(0, dp(14), 0, 0)
         }, lp())
-        content.addView(TextView(this).apply {
-            text = "화면이 열려 있을 때 30초 간격 조회 · 관측 결과는 암호학적 검증 완료를 뜻하지 않습니다."
+        advanced.addView(TextView(this).apply {
+            text = "설정 화면에서 요청할 때만 공개 팁을 조회합니다. 이 관측은 블록 증명 검증을 뜻하지 않습니다."
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(Color.rgb(107, 98, 127))
             setPadding(0, dp(2), 0, dp(4))
@@ -248,7 +255,7 @@ class StatusActivity : Activity() {
             setTextColor(Color.rgb(87, 71, 116))
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
-        content.addView(liveChainStatus, lp())
+        advanced.addView(liveChainStatus, lp())
         liveChainCards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         listOf("비트코인", "이더리움", "솔라나").forEach { chain ->
             val row = TextView(this).apply {
@@ -262,15 +269,15 @@ class StatusActivity : Activity() {
             liveChainRows[chain] = row
             liveChainCards.addView(row, lp())
         }
-        content.addView(liveChainCards, lp())
+        advanced.addView(liveChainCards, lp())
         liveRefreshButton = Button(this).apply {
-            text = "세 체인 상태 새로고침"
+            text = "BTC · ETH · SOL 팁 새로고침"
             isAllCaps = false
             setTextColor(Color.rgb(91, 43, 173))
             background = roundedSurface(Color.WHITE, 16)
             setOnClickListener { refreshLiveChainObservations() }
         }
-        content.addView(liveRefreshButton, lp())
+        advanced.addView(liveRefreshButton, lp())
         content.addView(TextView(this).apply {
             text = "검증 체인 선택"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
@@ -454,8 +461,8 @@ class StatusActivity : Activity() {
         super.onResume()
         mainHandler.removeCallbacks(telemetryRunnable)
         mainHandler.post(telemetryRunnable)
-        liveDashboardActive = true
-        refreshLiveChainObservations()
+        liveDashboardActive = ::advancedPanel.isInitialized && advancedPanel.visibility == View.VISIBLE
+        if (liveDashboardActive) refreshLiveChainObservations()
         if (::status.isInitialized) {
             if (VerificationRunState.snapshot(getSharedPreferences("node_status_v1", MODE_PRIVATE)).cancelState == "CANCEL_REQUESTED") {
                 // Retry reconciliation after Activity/process recreation. The
