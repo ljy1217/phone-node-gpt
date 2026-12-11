@@ -26,13 +26,9 @@ import android.widget.Toast
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
-import androidx.work.Constraints
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkInfo
-import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
 import java.text.SimpleDateFormat
@@ -53,7 +49,7 @@ internal fun maySettleCancellation(
 /** One native settings/status screen; it exposes no signing control or WebView. */
 class StatusActivity : Activity() {
     companion object {
-        private const val MOBILE_WORK_NAME = "mobile-runtime-selected-profile-v2"
+        private const val MOBILE_WORK_NAME = SelectedNodeWork.UNIQUE_NAME
         private const val TELEMETRY_REFRESH_MILLIS = 1_000L
         private val cancellationConfirmationExecutor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "mobile1-cancel-confirmation").apply { isDaemon = true }
@@ -837,16 +833,9 @@ class StatusActivity : Activity() {
         // single stable name below makes the profile selection mutually exclusive.
         runCatching { NodeProfileStore(context).all().forEach { manager.cancelUniqueWork(legacyMobileWorkName(it.profileId)) } }
         manager.cancelUniqueWork(legacyMobileWorkName(profileId))
-        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
-            .setRequiresBatteryNotLow(true).build()
-        val request = PeriodicWorkRequestBuilder<NodeWorker>(15, TimeUnit.MINUTES)
-            .setConstraints(constraints)
-            .setInputData(workDataOf(
-                NodeWorker.INPUT_PROFILE_ID to profileId,
-                VerificationRunState.INPUT_GENERATION to generation
-            )).addTag(VerificationRunState.workTag(generation)).build()
+        val request = SelectedNodeWork.oneTimeRequest(profileId, generation)
         val accepted = VerificationRunState.enqueueIfCurrentAndNotCancelled(prefs, generation) {
-            manager.enqueueUniquePeriodicWork(MOBILE_WORK_NAME, ExistingPeriodicWorkPolicy.REPLACE, request)
+            manager.enqueueUniqueWork(MOBILE_WORK_NAME, ExistingWorkPolicy.KEEP, request)
             true
         }
         if (!accepted) return false

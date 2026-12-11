@@ -22,14 +22,16 @@ class RunPolicyTest {
         assertTrue(RunPolicy.timeLimitReached(1_000, 301_000))
     }
 
-    @Test fun workmanagerRequestsHaveNoChargingRequirementAndKeepSafeConstraints() {
-        val constraints = listOf(PeriodicNodeWork.periodicRequest().workSpec.constraints,
-            NowNodeWork.oneTimeRequest().workSpec.constraints)
-        constraints.forEach {
-            assertFalse(it.requiresCharging())
-            assertTrue(it.requiresBatteryNotLow())
-            assertEquals(NetworkType.UNMETERED, it.requiredNetworkType)
-        }
+    @Test fun selectedProfileStartCreatesOneBoundedNonRecurringRequest() {
+        val request = SelectedNodeWork.oneTimeRequest("profile-1", "generation-1")
+        val constraints = request.workSpec.constraints
+        assertEquals(0L, request.workSpec.intervalDuration)
+        assertFalse(constraints.requiresCharging())
+        assertTrue(constraints.requiresBatteryNotLow())
+        assertEquals(NetworkType.UNMETERED, constraints.requiredNetworkType)
+        assertEquals("profile-1", request.workSpec.input.getString(NodeWorker.INPUT_PROFILE_ID))
+        assertEquals("generation-1", request.workSpec.input.getString(VerificationRunState.INPUT_GENERATION))
+        assertTrue(request.tags.contains(VerificationRunState.workTag("generation-1")))
     }
 
     @Test fun manualGateAllowsUnpluggedButRejectsUnsafeNetworkOrBattery() {
