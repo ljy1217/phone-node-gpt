@@ -225,7 +225,8 @@ internal class MeasurementJournal(context: Context) {
         val current = runCatching { manager?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) }
             .getOrNull()?.takeIf { it != Long.MIN_VALUE && it != -1L }
         val processCpu = runCatching { android.os.Process.getElapsedCpuTime() }.getOrNull()?.takeIf { it >= 0 }
-        val appPssKb = runCatching { android.os.Debug.getPss() }.getOrNull()?.takeIf { it >= 0 }
+        val appPssKb = runCatching { android.os.Debug.getPss() }.getOrNull()
+            ?.takeIf { it >= 0 && it <= Int.MAX_VALUE.toLong() }?.toInt()
         return BatterySnapshot(percent, temperature, elapsed, charge, current, voltage, processCpu, appPssKb)
     }
 
