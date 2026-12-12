@@ -57,10 +57,15 @@ class StatusActivitySchedulingTest {
 
             val refresh = views.filterIsInstance<Button>().first { it.text == "BTC · ETH · SOL 팁 새로고침" }
             val settings = views.filterIsInstance<Button>().first { it.text == "⚙" }
+            val start = views.filterIsInstance<Button>().first { it.text == "검증 시작" }
+            val importProfile = views.filterIsInstance<Button>().first { it.text == "기존 체인 프로필 가져오기" }
             val chainChoices = views.filterIsInstance<RadioGroup>().first()
+            assertFalse("Verification must start after an explicitly trusted profile is saved, without a start button", start.isShown)
+            assertFalse("Profile management belongs in settings", importProfile.isShown)
             assertFalse("Multi-chain RPC observation must be hidden on the customer screen", refresh.isShown)
             assertFalse("Chain switching must stay out of the customer home view", chainChoices.isShown)
             settings.performClick()
+            assertTrue("Profile import appears inside settings", importProfile.isShown)
             assertTrue("Multi-chain observation appears only after opening settings", refresh.isShown)
             assertTrue("Chain switching appears only inside settings", chainChoices.isShown)
             settings.performClick()

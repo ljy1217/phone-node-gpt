@@ -372,19 +372,20 @@ class StatusActivity : Activity() {
         }
         content.addView(stopNodeButton, lp())
         content.addView(TextView(this).apply {
-            text = "검증을 시작하려면 체인 프로필이 필요합니다. 기존 프로필을 가져오거나, 설정에서 체인과 신뢰 시작점을 입력해 직접 만들 수 있습니다."
+            text = "자동 검증은 직접 확인한 체인 신뢰 프로필을 저장한 뒤 시작됩니다. 프로필 설정은 오른쪽 위 ⚙에서 엽니다."
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(Color.rgb(90, 79, 114))
             setPadding(dp(4), dp(6), dp(4), dp(2))
         }, lp())
-        content.addView(Button(this).apply {
+        content.addView(advanced, lp())
+        advanced.addView(Button(this).apply {
             text = "기존 체인 프로필 가져오기"
             isAllCaps = false
             setTextColor(Color.rgb(85, 49, 143))
             background = roundedSurface(Color.WHITE, 16)
             setOnClickListener { chooseMobileProfile() }
         }, lp())
-        content.addView(Button(this).apply {
+        advanced.addView(Button(this).apply {
             text = "체인 프로필 만들기 · 설정 열기"
             isAllCaps = false
             setTextColor(Color.rgb(85, 49, 143))
@@ -394,10 +395,9 @@ class StatusActivity : Activity() {
                 scroll.post {
                     scroll.smoothScrollTo(0, maxOf(0, advancedPanel.top + choices.top - dp(64)))
                 }
-                refreshLiveChainObservations()
             }
         }, lp())
-        content.addView(Button(this).apply {
+        advanced.addView(Button(this).apply {
             text = "첫 시험: 솔라나 프로필 설정"
             isAllCaps = false
             setTextColor(Color.rgb(85, 49, 143))
@@ -410,7 +410,6 @@ class StatusActivity : Activity() {
                 }
             }
         }, lp())
-        content.addView(advanced, lp())
         advanced.addView(TextView(this).apply {
             text = "체인별 공개 출처와 신뢰 시작점을 설정합니다. 입력한 값은 별도 확인을 거쳐야 하며, 출처 일치만으로 암호학적 증명이 되지 않습니다."
             textSize = 14f
