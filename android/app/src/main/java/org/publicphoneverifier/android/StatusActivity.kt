@@ -214,7 +214,7 @@ class StatusActivity : Activity() {
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         }
         rootLayout.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        val advanced = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.VISIBLE; tag = "settings" }
+        val advanced = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; tag = "settings" }
         advancedPanel = advanced
         var showTab: (String) -> Unit = {}
         var openSolanaProfileSettings: () -> Unit = {}
@@ -644,6 +644,7 @@ class StatusActivity : Activity() {
         val pages = mapOf("검증" to homePage, "기록" to recordsPage, "참가자" to participantsPage, "설정" to settingsPage)
         fun selectTab(label: String) {
             pages.forEach { (name, page) -> page.visibility = if (name == label) View.VISIBLE else View.GONE }
+            advanced.visibility = if (label == "설정") View.VISIBLE else View.GONE
             navigationButtons.forEach { (name, button) ->
                 button.setTextColor(if (name == label) Color.rgb(106, 40, 193) else Color.rgb(95, 88, 111))
                 button.setTypeface(button.typeface, if (name == label) Typeface.BOLD else Typeface.NORMAL)
