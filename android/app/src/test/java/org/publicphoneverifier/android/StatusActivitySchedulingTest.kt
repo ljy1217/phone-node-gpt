@@ -40,7 +40,7 @@ class StatusActivitySchedulingTest {
         assertFalse(maySettleCancellation("other", "CANCEL_REQUESTED", "current", oldGenerationStopped))
     }
 
-    @Test fun screenKeepsMultiChainObservationInsideOptInTestSettings() {
+    @Test fun screenUsesDashboardTabsAndKeepsMultiChainObservationInsideSettings() {
         val controller = Robolectric.buildActivity(StatusActivity::class.java).setup()
         try {
             val root = controller.get().window.decorView
@@ -57,6 +57,8 @@ class StatusActivitySchedulingTest {
 
             val refresh = views.filterIsInstance<Button>().first { it.text == "BTC · ETH · SOL 팁 새로고침" }
             val settings = views.filterIsInstance<Button>().first { it.text == "⚙" }
+            val homeTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n검증") }
+            val participantsTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n참가자") }
             val start = views.filterIsInstance<Button>().first { it.text == "검증 시작" }
             val importProfile = views.filterIsInstance<Button>().first { it.text == "기존 체인 프로필 가져오기" }
             val chainChoices = views.filterIsInstance<RadioGroup>().first()
@@ -68,9 +70,19 @@ class StatusActivitySchedulingTest {
             assertTrue("Profile import appears inside settings", importProfile.isShown)
             assertTrue("Multi-chain observation appears only after opening settings", refresh.isShown)
             assertTrue("Chain switching appears only inside settings", chainChoices.isShown)
+            homeTab.performClick()
+            assertFalse("Returning to the dashboard hides internal observation", refresh.isShown)
+            assertFalse("Returning to the dashboard hides chain switching", chainChoices.isShown)
+            participantsTab.performClick()
+            val participantNotice = views.filterIsInstance<TextView>().first {
+                it.text.toString().contains("POND 참여자 수는 현재 연결된")
+            }
+            assertTrue("Participant count stays explicitly unavailable without a source", participantNotice.isShown)
+            assertFalse("No fabricated participant count is shown", views.filterIsInstance<TextView>().any {
+                it.isShown && it.text.toString().contains("1,254,327")
+            })
             settings.performClick()
-            assertFalse("Closing settings stops exposing the internal panel", refresh.isShown)
-            assertFalse("Closing settings hides chain switching", chainChoices.isShown)
+            assertTrue("Header settings icon opens settings", refresh.isShown)
         } finally {
             controller.pause().stop().destroy()
         }
