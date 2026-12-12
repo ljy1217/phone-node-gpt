@@ -6,37 +6,37 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val releaseStorePath = providers.environmentVariable("MOBILE1_RELEASE_STORE_FILE").orNull
-val releaseStorePassword = providers.environmentVariable("MOBILE1_RELEASE_STORE_PASSWORD").orNull
-val releaseKeyAlias = providers.environmentVariable("MOBILE1_RELEASE_KEY_ALIAS").orNull
-val releaseKeyPassword = providers.environmentVariable("MOBILE1_RELEASE_KEY_PASSWORD").orNull
-val hasReleaseSigning = listOf(releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+val uploadStorePath = providers.environmentVariable("PLAY_UPLOAD_STORE_FILE").orNull
+val uploadStorePassword = providers.environmentVariable("PLAY_UPLOAD_STORE_PASSWORD").orNull
+val uploadKeyAlias = providers.environmentVariable("PLAY_UPLOAD_KEY_ALIAS").orNull
+val uploadKeyPassword = providers.environmentVariable("PLAY_UPLOAD_KEY_PASSWORD").orNull
+val hasPlayUploadSigning = listOf(uploadStorePath, uploadStorePassword, uploadKeyAlias, uploadKeyPassword)
     .all { !it.isNullOrBlank() }
 
 android {
     namespace = "org.publicphoneverifier.android"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "org.publicphoneverifier.android"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.2.0"
+        targetSdk = 36
+        versionCode = 2
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
-        if (hasReleaseSigning) {
-            create("mobile1Release") {
-                storeFile = file(requireNotNull(releaseStorePath))
-                storePassword = requireNotNull(releaseStorePassword)
-                keyAlias = requireNotNull(releaseKeyAlias)
-                keyPassword = requireNotNull(releaseKeyPassword)
+        if (hasPlayUploadSigning) {
+            create("playUpload") {
+                storeFile = file(requireNotNull(uploadStorePath))
+                storePassword = requireNotNull(uploadStorePassword)
+                keyAlias = requireNotNull(uploadKeyAlias)
+                keyPassword = requireNotNull(uploadKeyPassword)
             }
         }
     }
     buildTypes.getByName("release") {
         isMinifyEnabled = false
-        if (hasReleaseSigning) signingConfig = signingConfigs.getByName("mobile1Release")
+        if (hasPlayUploadSigning) signingConfig = signingConfigs.getByName("playUpload")
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -48,11 +48,12 @@ dependencies {
     implementation(project(":ethereum-sync-committee"))
     implementation(project(":solana-alpenglow"))
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("com.google.android.play:app-update:2.1.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.85")
     implementation("com.google.code.gson:gson:2.11.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.16")
 }
 
 kotlin { jvmToolchain(17) }

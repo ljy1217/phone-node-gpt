@@ -34,6 +34,13 @@ import java.util.concurrent.Executors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.google.android.play.core.appupdate.AppUpdateManager
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.InstallStateUpdatedListener
+import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.model.InstallStatus
+import com.google.android.play.core.install.model.UpdateAvailability
 
 internal fun uniqueWorkChainHasActiveItems(states: Iterable<WorkInfo.State>): Boolean =
     states.any { it in setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED) }
@@ -50,8 +57,9 @@ internal fun maySettleCancellation(
 class StatusActivity : Activity() {
     companion object {
         private const val MOBILE_WORK_NAME = SelectedNodeWork.UNIQUE_NAME
-        private const val TELEMETRY_REFRESH_MILLIS = 1_000L
+        private const val TELEMETRY_REFRESH_MILLIS = 60_000L
         private const val RUN_MEASUREMENT_REFRESH_MILLIS = MeasurementJournal.SAMPLE_INTERVAL_MS
+        private const val PLAY_UPDATE_REQUEST = 446
         private val cancellationConfirmationExecutor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "mobile1-cancel-confirmation").apply { isDaemon = true }
         }
@@ -88,6 +96,36 @@ class StatusActivity : Activity() {
     private lateinit var ethereumPeriod: EditText
     private lateinit var ethereumSlot: EditText
     private lateinit var advancedPanel: LinearLayout
+    private lateinit var appUpdateStatus: TextView
+    private lateinit var appUpdateButton: Button
+    private val appUpdateManager: AppUpdateManager by lazy { AppUpdateManagerFactory.create(this) }
+    private var updatePromptedThisSession = false
+    private var playUpdateDownloaded = false
+    private val updateStateListener = InstallStateUpdatedListener { state ->
+        if (::appUpdateStatus.isInitialized) {
+            mainHandler.post {
+                when (state.installStatus()) {
+                    InstallStatus.PENDING -> appUpdateStatus.text = "Google Play 업데이트를 준비하고 있습니다"
+                    InstallStatus.DOWNLOADING -> appUpdateStatus.text = "Google Play에서 업데이트를 내려받고 있습니다"
+                    InstallStatus.DOWNLOADED -> {
+                        playUpdateDownloaded = true
+                        appUpdateStatus.text = "업데이트 다운로드 완료 · 설치를 진행할 수 있습니다"
+                        if (::appUpdateButton.isInitialized) appUpdateButton.text = "업데이트 설치"
+                    }
+                    InstallStatus.INSTALLING -> appUpdateStatus.text = "업데이트를 설치하고 있습니다"
+                    InstallStatus.FAILED -> {
+                        playUpdateDownloaded = false
+                        appUpdateStatus.text = "업데이트 다운로드 실패 · Google Play에서 다시 확인해 주세요"
+                    }
+                    InstallStatus.CANCELED -> {
+                        playUpdateDownloaded = false
+                        appUpdateStatus.text = "업데이트가 취소되었습니다 · 필요할 때 다시 확인할 수 있습니다"
+                        if (::appUpdateButton.isInitialized) appUpdateButton.text = "Google Play 업데이트 확인"
+                    }
+                }
+            }
+        }
+    }
     private val profileRequest = 443
     private val documentExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "mobile1-document-import").apply { isDaemon = true }
@@ -489,6 +527,35 @@ class StatusActivity : Activity() {
 
         advanced.addView(Button(this).apply { text = "측정 기록 내보내기"; setOnClickListener { shareMeasurements() } }, lp())
         advanced.addView(Button(this).apply { text = "키 증명 인증서 체인 내보내기"; setOnClickListener { shareAttestationChain() } }, lp())
+        advanced.addView(TextView(this).apply {
+            text = "앱 업데이트"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(67, 47, 104))
+            setPadding(0, dp(14), 0, 0)
+        }, lp())
+        appUpdateStatus = TextView(this).apply {
+            text = "Google Play에서 업데이트를 확인합니다."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Color.rgb(87, 71, 116))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = roundedSurface(Color.WHITE, 18)
+        }
+        advanced.addView(appUpdateStatus, lp())
+        appUpdateButton = Button(this).apply {
+            text = "Google Play 업데이트 확인"
+            isAllCaps = false
+            setTextColor(Color.rgb(91, 43, 173))
+            background = roundedSurface(Color.WHITE, 16)
+            setOnClickListener {
+                if (playUpdateDownloaded) {
+                    completePlayUpdate()
+                } else {
+                    checkForPlayUpdate(manual = true)
+                }
+            }
+        }
+        advanced.addView(appUpdateButton, lp())
 
         val saved = getSharedPreferences("solana_profile_draft_v1", MODE_PRIVATE)
         solanaCert1.setText(saved.getString("cert1", "")); solanaCert2.setText(saved.getString("cert2", ""))
@@ -533,6 +600,7 @@ class StatusActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        appUpdateManager.registerListener(updateStateListener)
         mainHandler.removeCallbacks(telemetryRunnable)
         mainHandler.post(telemetryRunnable)
         mainHandler.removeCallbacks(runMeasurementRunnable)
@@ -548,6 +616,7 @@ class StatusActivity : Activity() {
             }
             refresh()
         }
+        if (::appUpdateStatus.isInitialized) checkForPlayUpdate(manual = false)
     }
 
     override fun onPause() {
@@ -555,6 +624,7 @@ class StatusActivity : Activity() {
         mainHandler.removeCallbacks(liveRefreshRunnable)
         mainHandler.removeCallbacks(telemetryRunnable)
         mainHandler.removeCallbacks(runMeasurementRunnable)
+        appUpdateManager.unregisterListener(updateStateListener)
         super.onPause()
     }
 
@@ -720,6 +790,17 @@ class StatusActivity : Activity() {
     @Deprecated("Use Activity Result API in a later UI-only change")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PLAY_UPDATE_REQUEST) {
+            if (!::appUpdateStatus.isInitialized) return
+            if (resultCode == RESULT_OK) {
+                appUpdateStatus.text = "업데이트를 내려받고 있습니다"
+            } else {
+                appUpdateStatus.text = "업데이트는 보류되었습니다 · Google Play에서 언제든 다시 확인할 수 있습니다"
+                if (resultCode == RESULT_CANCELED) toast("업데이트를 나중으로 미뤘습니다")
+                else toast("Google Play 업데이트를 시작하지 못했습니다")
+            }
+            return
+        }
         if (requestCode == profileRequest && resultCode == RESULT_OK) {
             val uri = runCatching { SelectedDocumentInput.requireGrantedContentUri(data) }
                 .getOrElse { toast(it.message ?: "문서 선택 오류"); return }
@@ -858,6 +939,76 @@ class StatusActivity : Activity() {
         "CURRENT_CHECKPOINT_BEFORE_TRUST_ANCHOR" -> "현재 체크포인트가 신뢰 시작점보다 이전입니다"
         "CHECKPOINT_ORDER_INCOMPARABLE" -> "체크포인트 순서를 비교할 수 없습니다"
         else -> "검증 시작 조건을 충족하지 못했습니다 (${status.reason})"
+    }
+
+    private fun checkForPlayUpdate(manual: Boolean) {
+        if (!::appUpdateStatus.isInitialized || isFinishing || isDestroyed) return
+        appUpdateStatus.text = "Google Play에서 업데이트 확인 중"
+        appUpdateManager.appUpdateInfo
+            .addOnSuccessListener { info ->
+                if (isFinishing || isDestroyed) return@addOnSuccessListener
+                when {
+                    info.installStatus() == InstallStatus.DOWNLOADED -> {
+                        playUpdateDownloaded = true
+                        appUpdateStatus.text = "업데이트 다운로드 완료 · 설치를 진행할 수 있습니다"
+                        appUpdateButton.text = "업데이트 설치"
+                    }
+                    info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE -> {
+                        playUpdateDownloaded = false
+                        appUpdateButton.text = "Google Play 업데이트 확인"
+                        if (!info.isUpdateTypeAllowed(AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build())) {
+                            appUpdateStatus.text = "Google Play에 업데이트가 있지만 지금은 시작할 수 없습니다"
+                        } else if (manual || !updatePromptedThisSession) {
+                            updatePromptedThisSession = true
+                            appUpdateStatus.text = "새 버전을 찾았습니다 · Google Play 업데이트를 시작합니다"
+                            runCatching {
+                                appUpdateManager.startUpdateFlowForResult(
+                                    info,
+                                    this,
+                                    AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build(),
+                                    PLAY_UPDATE_REQUEST
+                                )
+                            }.onSuccess { started ->
+                                if (!started) appUpdateStatus.text = "Google Play에서 업데이트를 시작하지 못했습니다"
+                            }.onFailure {
+                                appUpdateStatus.text = "업데이트를 시작하지 못했습니다 · Google Play에서 다시 확인해 주세요"
+                            }
+                        } else {
+                            appUpdateStatus.text = "Google Play에 새 버전이 있습니다"
+                        }
+                    }
+                    info.updateAvailability() == UpdateAvailability.UPDATE_NOT_AVAILABLE -> {
+                        playUpdateDownloaded = false
+                        appUpdateStatus.text = "최신 버전입니다"
+                        appUpdateButton.text = "Google Play 업데이트 확인"
+                        if (manual) toast("Google Play 기준 최신 버전입니다")
+                    }
+                    else -> {
+                        playUpdateDownloaded = false
+                        appUpdateStatus.text = "Google Play 업데이트 상태를 확인할 수 없습니다"
+                        appUpdateButton.text = "Google Play 업데이트 다시 확인"
+                    }
+                }
+            }
+            .addOnFailureListener { error ->
+                if (isFinishing || isDestroyed) return@addOnFailureListener
+                appUpdateStatus.text = "Play 설치본에서 업데이트를 확인할 수 있습니다"
+                if (manual) toast("Google Play 설치 상태를 확인해 주세요 · ${error.message ?: "확인 실패"}")
+            }
+    }
+
+    private fun completePlayUpdate() {
+        appUpdateStatus.text = "Google Play 업데이트 설치 중"
+        appUpdateManager.completeUpdate()
+            .addOnSuccessListener {
+                if (!isFinishing && !isDestroyed) appUpdateStatus.text = "업데이트 설치를 마쳤습니다"
+            }
+            .addOnFailureListener { error ->
+                if (!isFinishing && !isDestroyed) {
+                    appUpdateStatus.text = "업데이트를 설치하지 못했습니다 · 다시 시도해 주세요"
+                    toast(error.message ?: "Google Play 업데이트 실패")
+                }
+            }
     }
 
     private fun startMobileNode() {
