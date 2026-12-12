@@ -1,5 +1,6 @@
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.Copy
+import org.gradle.jvm.toolchain.JavaLanguageVersion
 
 plugins {
     id("com.android.application")
@@ -57,6 +58,14 @@ dependencies {
 }
 
 kotlin { jvmToolchain(17) }
+
+// Android 16's Robolectric runtime requires Java 21 even though app bytecode
+// remains on Java 17. Keep the runtime choice scoped to JVM test workers.
+tasks.withType<Test>().configureEach {
+    javaLauncher.set(javaToolchains.launcherFor {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    })
+}
 
 // `test-vectors/` at repository root is the sole fixture source. Generate
 // the app's `assets/fixtures/` tree at build time because the live app imports
