@@ -6,6 +6,6 @@ dependencies {
     implementation("com.google.code.gson:gson:2.11.0")
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
-    testImplementation("com.fasterxml.jackson.core:jackson-databind:2.20.1")
+    testImplementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
 }
 tasks.test { useJUnitPlatform() }
