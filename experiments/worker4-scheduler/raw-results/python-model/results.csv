@@ -1,0 +1,5 @@
+strategy,worker_invocations,verification_attempts,verified_results,accuracy_against_fixture,per_profile_attempts,network_bytes_fixture,max_lateness_minutes,max_completion_gap_minutes,freshness_pass,fixture_correct,cpu_time_seconds,wall_time_seconds,peak_memory_bytes,current_memory_bytes,same_verification_outcomes_as_baseline,same_verification_ids_as_baseline,same_network_bytes_as_baseline,adoption_gate_pass
+per-profile-periodic,288,288,267,1.0,"{'bitcoin': 96, 'ethereum': 96, 'solana': 96}",18874368,9,21,True,True,0.15182603,0.1533101259999512,109920,109232,True,True,True,True
+fixed-window-batch,96,288,267,1.0,"{'bitcoin': 96, 'ethereum': 96, 'solana': 96}",18874368,18,27,False,True,0.134575675,0.13116831500019543,82464,81760,True,True,True,False
+deadline-greedy-batch,73,288,267,1.0,"{'bitcoin': 96, 'ethereum': 96, 'solana': 96}",18874368,18,26,False,True,0.14222340099999997,0.1410244689998308,97425,96737,True,True,True,False
+deadline-first-batch,96,288,267,1.0,"{'bitcoin': 96, 'ethereum': 96, 'solana': 96}",18874368,19,20,True,True,0.13977729100000003,0.13870581300011509,87200,86496,True,True,True,True

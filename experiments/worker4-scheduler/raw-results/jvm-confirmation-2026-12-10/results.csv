@@ -1,0 +1,5 @@
+technique_id,worker_invocations,verification_checks,accepted_checks,rejected_checks,proof_operations,logical_requests,physical_attempts,bytes_sent,bytes_received,cpu_time_nanos,wall_time_nanos,peak_heap_bytes,max_staleness_ms,outcome_digest,exact_outcome_equality,freshness_within_limit,candidate_pass
+per-profile-periodic,3,3,3,0,12144,3,3,288,196608,,931320504,97175232,228101,8b1d9e74264c6ef23bdf35babf56555742beaa0e2e1d7470118aada96e1d0b26,true,true,true
+fixed-window-batch,2,3,3,0,12144,3,3,288,196608,,299283640,120211976,375963,8b1d9e74264c6ef23bdf35babf56555742beaa0e2e1d7470118aada96e1d0b26,true,true,true
+deadline-greedy-batch,2,3,3,0,12144,3,3,288,196608,,387568279,178765536,375963,8b1d9e74264c6ef23bdf35babf56555742beaa0e2e1d7470118aada96e1d0b26,true,true,true
+bounded-deadline-batch,2,3,3,0,12144,3,3,288,196608,,186025208,179324504,493193,8b1d9e74264c6ef23bdf35babf56555742beaa0e2e1d7470118aada96e1d0b26,true,true,true

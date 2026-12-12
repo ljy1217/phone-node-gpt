@@ -1,0 +1,10 @@
+test_each_strategy_preserves_proof_attempt_count (test_scheduler_experiment.Worker4SchedulerTests.test_each_strategy_preserves_proof_attempt_count) ... ok
+test_run_has_baseline_and_three_candidates_and_no_battery_claim (test_scheduler_experiment.Worker4SchedulerTests.test_run_has_baseline_and_three_candidates_and_no_battery_claim) ... ok
+test_same_workload_outcomes_bytes_and_attempts_for_all_schedulers (test_scheduler_experiment.Worker4SchedulerTests.test_same_workload_outcomes_bytes_and_attempts_for_all_schedulers) ... ok
+test_seed_produces_deterministic_failures (test_scheduler_experiment.Worker4SchedulerTests.test_seed_produces_deterministic_failures) ... ok
+test_unaligned_freshness_schedule_is_reported_failed_when_trace_exceeds_limit (test_scheduler_experiment.Worker4SchedulerTests.test_unaligned_freshness_schedule_is_reported_failed_when_trace_exceeds_limit) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.683s
+
+OK

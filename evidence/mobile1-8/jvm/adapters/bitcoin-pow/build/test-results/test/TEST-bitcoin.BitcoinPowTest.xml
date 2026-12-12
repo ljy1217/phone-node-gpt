@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="bitcoin.BitcoinPowTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-10T10:26:06" hostname="runnervm5g69j" time="0.808">
+  <properties/>
+  <testcase name="rawGetterReturnsDefensiveCopyAndCannotDesynchronizeHeaderFields()" classname="bitcoin.BitcoinPowTest" time="0.002"/>
+  <testcase name="retargetContextMustBePresentAndRestartChunkCannotReuseUnlinkedHistoricalContext()" classname="bitcoin.BitcoinPowTest" time="0.25"/>
+  <testcase name="operationCounterConfirmsFourThousandFortyEightToTwoThousandTwentyThreeSha256dCalls()" classname="bitcoin.BitcoinPowTest" time="0.185"/>
+  <testcase name="retargetRejectsPoWValidButUnlinkedReferenceHeader()" classname="bitcoin.BitcoinPowTest" time="0.069"/>
+  <testcase name="rejectsWrongCheckpointAndPreviousLink()" classname="bitcoin.BitcoinPowTest" time="0.002"/>
+  <testcase name="rejectsCheckpointMutationAndReorgSplice()" classname="bitcoin.BitcoinPowTest" time="0.01"/>
+  <testcase name="evidenceVerifierRequiresBitcoinTrustCheckpoint()" classname="bitcoin.BitcoinPowTest" time="0.002"/>
+  <testcase name="evidenceVerifierRechecksMainnetVectorAndKeepsCanonicalDigestBytes()" classname="bitcoin.BitcoinPowTest" time="0.16"/>
+  <testcase name="parsesMainnetGenesisAndChecksProofOfWork()" classname="bitcoin.BitcoinPowTest" time="0.001"/>
+  <testcase name="optimizedVerifyMatchesPreviousFullRehashPathOnMainnetRetargetVector()" classname="bitcoin.BitcoinPowTest" time="0.114"/>
+  <testcase name="verifySnapshotsCallerHeaderArraysBeforeUsingParsedHashes()" classname="bitcoin.BitcoinPowTest" time="0.001"/>
+  <testcase name="rejectsInvalidTargetAndProofOfWork()" classname="bitcoin.BitcoinPowTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

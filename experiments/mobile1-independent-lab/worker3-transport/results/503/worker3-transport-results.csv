@@ -1,0 +1,5 @@
+technique_id,checks,accepted,rejected,outcome_digest,logical_requests,physical_attempts,retry_count,bytes_sent_mock,bytes_received_mock,cpu_time_ns,wall_time_ns,peak_heap_bytes,staleness_ms
+plain-sequential,3,3,0,a521c727b35cad819f260ababd63c918a22c599840d5d8e1927657b5aaa7da75,6,12,6,1092,712740,,46269680,29162328,900000
+gzip-sequential,3,3,0,a521c727b35cad819f260ababd63c918a22c599840d5d8e1927657b5aaa7da75,6,12,6,1092,374906,,51842964,23231056,900000
+plain-parallel,3,3,0,a521c727b35cad819f260ababd63c918a22c599840d5d8e1927657b5aaa7da75,6,12,6,1092,712740,,24418189,33605184,900000
+staged-sequential,3,3,0,a521c727b35cad819f260ababd63c918a22c599840d5d8e1927657b5aaa7da75,6,12,6,1092,712740,,22015793,45104648,900000

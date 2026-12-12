@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.publicphoneverifier.android.RunPolicyTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-10T10:27:30.934Z" hostname="runnervm5g69j" time="0.011">
+  <properties/>
+  <testcase name="workmanagerRequestsHaveNoChargingRequirementAndKeepSafeConstraints" classname="org.publicphoneverifier.android.RunPolicyTest" time="0.01"/>
+  <testcase name="manualGateAllowsUnpluggedButRejectsUnsafeNetworkOrBattery" classname="org.publicphoneverifier.android.RunPolicyTest" time="0.001"/>
+  <testcase name="unpluggedRunsRemainSubjectToNetworkAndBatteryGates" classname="org.publicphoneverifier.android.RunPolicyTest" time="0.0"/>
+  <testcase name="temperatureAndDeadlineGuardsStayStrict" classname="org.publicphoneverifier.android.RunPolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

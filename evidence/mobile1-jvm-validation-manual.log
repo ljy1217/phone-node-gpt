@@ -1,0 +1,12 @@
+Mobile1 direct Kotlin/JUnit validation record
+Execution environment: 2026-12-10 KST
+
+Compiler: Kotlin compiler-embeddable 2.0.21 from local Maven cache.
+JUnit runtime: JUnit Platform 1.10.1 and Jupiter 5.10.1.
+Direct compiler inputs: all core Kotlin production sources; root JVM tests; Bitcoin PoW production/tests; Ethereum sync-committee production/tests including EthereumMobilePlugin; Solana-compatible production sources; Solana Alpenglow production/tests.
+Result: compilation completed. Then 101 tests were discovered, started and successful; 0 failed, 0 skipped, 0 aborted.
+
+The staged runtime test verifies that a plugin can request evidence in response-dependent order through MobileVerifier's bounded gateway and that source policy and runtime record issuance still apply.
+The Android HttpUrlConnectionEvidenceTransport source was separately compiled against the compiled core/runtime classes and JVM dependencies.
+
+Limitations: this is a direct JVM compiler/JUnit run, not a Gradle task. It excludes Android app compilation/tests, APK assembly, a complete mocked Ethereum bootstrap-to-period-transition integration vector, public Beacon API integration, Android device behavior and battery measurements.

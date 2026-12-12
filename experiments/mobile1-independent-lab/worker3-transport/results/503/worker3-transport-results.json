@@ -1,0 +1,13 @@
+{
+  "experimentId": "worker3-transport",
+  "networkModel": "SIMULATED",
+  "exactOutcomeEquality": true,
+  "freshnessWithinLimit": true,
+  "results": [
+    {"techniqueId":"plain-sequential","checks":3,"accepted":3,"rejected":0,"outcomeDigest":"a521c727b35cad819f260ababd63c918a22c599840d5d8e1927657b5aaa7da75","logicalRequests":6,"physicalAttempts":12,"retryCount":6,"bytesSentMock":1092,"bytesReceivedMock":712740,"cpuTimeNanos":null,"wallTimeNanos":46269680,"peakHeapBytes":29162328,"stalenessMillis":900000},
+    {"techniqueId":"gzip-sequential","checks":3,"accepted":3,"rejected":0,"outcomeDigest":"a521c727b35cad819f260ababd63c918a22c599840d5d8e1927657b5aaa7da75","logicalRequests":6,"physicalAttempts":12,"retryCount":6,"bytesSentMock":1092,"bytesReceivedMock":374906,"cpuTimeNanos":null,"wallTimeNanos":51842964,"peakHeapBytes":23231056,"stalenessMillis":900000},
+    {"techniqueId":"plain-parallel","checks":3,"accepted":3,"rejected":0,"outcomeDigest":"a521c727b35cad819f260ababd63c918a22c599840d5d8e1927657b5aaa7da75","logicalRequests":6,"physicalAttempts":12,"retryCount":6,"bytesSentMock":1092,"bytesReceivedMock":712740,"cpuTimeNanos":null,"wallTimeNanos":24418189,"peakHeapBytes":33605184,"stalenessMillis":900000},
+    {"techniqueId":"staged-sequential","checks":3,"accepted":3,"rejected":0,"outcomeDigest":"a521c727b35cad819f260ababd63c918a22c599840d5d8e1927657b5aaa7da75","logicalRequests":6,"physicalAttempts":12,"retryCount":6,"bytesSentMock":1092,"bytesReceivedMock":712740,"cpuTimeNanos":null,"wallTimeNanos":22015793,"peakHeapBytes":45104648,"stalenessMillis":900000}
+  ],
+  "notes": ["All response bodies are the same three stored Ethereum mainnet light-client update fixtures; no live API request was made.","Two distinct mock operators are required for every accepted check. Source mismatch, tamper, timeout, 429, and 503 fail closed.","Mock source latency is networkDelayMillis plus deterministic 0-2ms jitter derived from seed, trial, fixture, and source index.","Wire-byte counts include mock HTTP request and encoded response bodies; they are simulated estimates, not observed network traffic.","Wall/CPU/heap measurements are host JVM measurements; CPU is null if the runtime does not expose thread CPU time.","This suite checks exact canonical fixture bytes and response equality; BLS proof validation remains covered by the preserved adapter tests, not rerun by this transport module.","retry_count is recorded in each result's errors metadata because the shared TechniqueResult schema has no dedicated retry field."]
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-10T10:27:26.483Z" hostname="runnervm5g69j" time="0.02">
+  <properties/>
+  <testcase name="stopsAfterInitialAttemptAndThreeRetries" classname="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" time="0.008"/>
+  <testcase name="cancellationDuringBlockingBodyReadDisconnectsAndAccountsReceivedBytes" classname="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" time="0.002"/>
+  <testcase name="redirectIsReturnedWithoutFollowingOrRetrying" classname="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" time="0.001"/>
+  <testcase name="retryBodiesConsumeOneSharedReceiveBudget" classname="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" time="0.001"/>
+  <testcase name="cancellationDuringBackoffDisconnectsCurrentAttemptAndStopsBeforeNext" classname="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" time="0.0"/>
+  <testcase name="retryBodiesCannotExceedLogicalRequestResponseCap" classname="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" time="0.001"/>
+  <testcase name="retryResponseExceedingPerResponseCapIsRejected" classname="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" time="0.001"/>
+  <testcase name="retryDeadlineBudgetStopsBeforeRetryThatCannotFit" classname="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" time="0.001"/>
+  <testcase name="runAttemptBudgetBoundsRetriesBeforeStartingAnotherConnection" classname="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" time="0.001"/>
+  <testcase name="retries429And503WithExpectedDelaysAndAccountsEveryAttemptAndBodyByte" classname="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" time="0.001"/>
+  <testcase name="deadlineReachedDuringBackoffStopsBeforeAnotherAttempt" classname="org.publicphoneverifier.android.HttpUrlConnectionEvidenceTransportTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+source=https://lodestar-mainnet.chainsafe.io
+checkpoint_root=0x2c5afaf3f209c2505f0ba69ea54dd4d984a0394d088b870161547e74ef9b9b6a
+checkpoint_period=1931
+curl: (28) Connection timed out after 5002 milliseconds
+bootstrap curl_exit=28
+updates curl_exit=0
+curl: (28) Connection timed out after 5002 milliseconds
+finality curl_exit=28
+bootstrap_result http_status=000 bytes=0 elapsed=5.002661 curl_exit=28
+updates_result http_status=200 bytes=114795 elapsed=1.155198 curl_exit=0
+finality_result http_status=000 bytes=0 elapsed=5.002614 curl_exit=28

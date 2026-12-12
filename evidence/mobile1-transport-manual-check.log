@@ -1,0 +1,17 @@
+Mobile1 Android HTTP transport direct JVM check
+Execution: 2026-12-10 KST
+
+Method:
+- Compiled the current HttpUrlConnectionEvidenceTransport.kt directly with Kotlin compiler-embeddable 2.0.21 against the unchanged core JVM classes.
+- Executed a temporary same-package mock-connection harness. The harness is not the Android Gradle/JUnit task and is not included in the project source.
+
+Assertions passed:
+- 429 then 503 then 200 follows the 1s then 2s retry delays.
+- All 3 physical attempts and all 10 response bytes (4 + 4 + 2) are counted in RunControl and EvidenceResponse.payloadBytesReceived.
+- Four 503 responses stop after the initial request plus 3 retries, with delays 1s/2s/4s.
+- Global receive budget rejects retry-body bytes over the shared run limit.
+- Per-logical-request response cap rejects retry + final bodies whose combined bytes exceed the request cap.
+- HTTP 307 is returned without following or retrying the redirect.
+
+Result: direct production source compile succeeded; temporary mock assertions passed.
+Limitations: this does not compile the Android application, execute AndroidModuleTest/NodeStartFlowTest/HttpUrlConnectionEvidenceTransportTest through Gradle, validate Android API 26 packaging, prove cancellation during a blocking HTTP read, or test public network endpoints.

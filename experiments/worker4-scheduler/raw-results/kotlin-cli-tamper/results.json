@@ -1,0 +1,121 @@
+{
+  "experimentId": "worker4-scheduler",
+  "title": "Same-workload scheduler comparison (simulated Android deferrals)",
+  "baselineTechniqueId": "per-profile-periodic",
+  "input": {
+    "fixtureRoot": "/workspace/scratch/b9b3117aeee5/mobile1-experiment-baseline/extracted/모바일1",
+    "trials": 1,
+    "profileCount": 3,
+    "periodMillis": 900000,
+    "maxFreshnessMillis": 900000,
+    "networkDelayMillis": 0,
+    "failureMode": "tamper",
+    "seed": 17
+  },
+  "results": [
+    {
+      "techniqueId": "per-profile-periodic",
+      "verificationChecks": 3,
+      "acceptedChecks": 0,
+      "rejectedChecks": 3,
+      "outcomeDigest": "e7305a273ec6b13a1560cb397a892707acef220d20048e8551666efed2f13196",
+      "proofOperations": 12144,
+      "logicalRequests": 3,
+      "physicalAttempts": 3,
+      "bytesSent": 288,
+      "bytesReceived": 196608,
+      "wallTimeNanos": 790041730,
+      "peakHeapBytes": 97171560,
+      "maxObservedStalenessMillis": 228101,
+      "errors": [
+        "worker_invocations\u003d3",
+        "crypto_verifier\u003dBitcoinHeaderHashExperiment.existing-verifier; actual preserved mainnet header proof executed 3 times in 3 modeled invocations",
+        "crypto_proof_operations\u003d12144; crypto accepted\u003d0; rejected\u003d3",
+        "scheduler_model\u003dsimulated defer trace; no Android OS scheduling invoked",
+        "network bytes are modeled evidence bytes only (196608); no live network request was sent",
+        "peak_heap_bytes is sampled JVM used heap, not process RSS"
+      ]
+    },
+    {
+      "techniqueId": "fixed-window-batch",
+      "verificationChecks": 3,
+      "acceptedChecks": 0,
+      "rejectedChecks": 3,
+      "outcomeDigest": "e7305a273ec6b13a1560cb397a892707acef220d20048e8551666efed2f13196",
+      "proofOperations": 12144,
+      "logicalRequests": 3,
+      "physicalAttempts": 3,
+      "bytesSent": 288,
+      "bytesReceived": 196608,
+      "wallTimeNanos": 258119550,
+      "peakHeapBytes": 119560552,
+      "maxObservedStalenessMillis": 375963,
+      "errors": [
+        "worker_invocations\u003d2",
+        "crypto_verifier\u003dBitcoinHeaderHashExperiment.existing-verifier; actual preserved mainnet header proof executed 3 times in 2 modeled invocations",
+        "crypto_proof_operations\u003d12144; crypto accepted\u003d0; rejected\u003d3",
+        "scheduler_model\u003dsimulated defer trace; no Android OS scheduling invoked",
+        "network bytes are modeled evidence bytes only (196608); no live network request was sent",
+        "peak_heap_bytes is sampled JVM used heap, not process RSS"
+      ]
+    },
+    {
+      "techniqueId": "deadline-greedy-batch",
+      "verificationChecks": 3,
+      "acceptedChecks": 0,
+      "rejectedChecks": 3,
+      "outcomeDigest": "e7305a273ec6b13a1560cb397a892707acef220d20048e8551666efed2f13196",
+      "proofOperations": 12144,
+      "logicalRequests": 3,
+      "physicalAttempts": 3,
+      "bytesSent": 288,
+      "bytesReceived": 196608,
+      "wallTimeNanos": 270837127,
+      "peakHeapBytes": 144522848,
+      "maxObservedStalenessMillis": 375963,
+      "errors": [
+        "worker_invocations\u003d2",
+        "crypto_verifier\u003dBitcoinHeaderHashExperiment.existing-verifier; actual preserved mainnet header proof executed 3 times in 2 modeled invocations",
+        "crypto_proof_operations\u003d12144; crypto accepted\u003d0; rejected\u003d3",
+        "scheduler_model\u003dsimulated defer trace; no Android OS scheduling invoked",
+        "network bytes are modeled evidence bytes only (196608); no live network request was sent",
+        "peak_heap_bytes is sampled JVM used heap, not process RSS"
+      ]
+    },
+    {
+      "techniqueId": "bounded-deadline-batch",
+      "verificationChecks": 3,
+      "acceptedChecks": 0,
+      "rejectedChecks": 3,
+      "outcomeDigest": "e7305a273ec6b13a1560cb397a892707acef220d20048e8551666efed2f13196",
+      "proofOperations": 12144,
+      "logicalRequests": 3,
+      "physicalAttempts": 3,
+      "bytesSent": 288,
+      "bytesReceived": 196608,
+      "wallTimeNanos": 153641966,
+      "peakHeapBytes": 144929672,
+      "maxObservedStalenessMillis": 493193,
+      "errors": [
+        "worker_invocations\u003d2",
+        "crypto_verifier\u003dBitcoinHeaderHashExperiment.existing-verifier; actual preserved mainnet header proof executed 3 times in 2 modeled invocations",
+        "crypto_proof_operations\u003d12144; crypto accepted\u003d0; rejected\u003d3",
+        "scheduler_model\u003dsimulated defer trace; no Android OS scheduling invoked",
+        "network bytes are modeled evidence bytes only (196608); no live network request was sent",
+        "peak_heap_bytes is sampled JVM used heap, not process RSS"
+      ]
+    }
+  ],
+  "exactOutcomeEquality": true,
+  "freshnessWithinLimit": true,
+  "measurementNotes": [
+    "fixtureRoot must point to the preserved Bitcoin mainnet header fixture; the shared Bitcoin verifier reads it for every scheduled check.",
+    "All four strategies run the real preserved Bitcoin mainnet header verifier for every scheduled check, using identical fixtureRoot, check count, and failureMode.",
+    "`none` verifies the stored mainnet chain proof. `tamper` alters the checkpoint and must be rejected by the actual verifier for every scheduler.",
+    "All four strategies use the same profile count, due times, evidence byte sizes, failure seed, and deterministic OS defer model.",
+    "Worker invocation count is reported in each result.errors as worker_invocations\u003dN because TechniqueResult has no dedicated field.",
+    "Each modeled worker invocation calls BitcoinHeaderHashExperiment\u0027s real verifier for its assigned check count. Proof operations and accepted/rejected counts are from those runs. Network bytes and deferral are modeled; no network request was sent.",
+    "CPU, heap, and wall metrics are JVM measurements. No battery benefit, Android wakeup reduction, or production readiness is established.",
+    "A scheduling candidate is useful only when it preserves exact outcomes/freshness and reduces worker_invocations versus baseline; counts are in each result.errors."
+  ]
+}

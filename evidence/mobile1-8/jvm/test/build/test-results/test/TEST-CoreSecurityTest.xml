@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="CoreSecurityTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-10T10:26:04" hostname="runnervm5g69j" time="0.255">
+  <properties/>
+  <testcase name="finalizedSlotDisagreementIsMismatch()" classname="CoreSecurityTest" time="0.019"/>
+  <testcase name="normalAtTwoThirdsMintsOnlyVerifiedRecord()" classname="CoreSecurityTest" time="0.021"/>
+  <testcase name="evidenceReplayedFromAnotherChainIsRejected()" classname="CoreSecurityTest" time="0.023"/>
+  <testcase name="belowTwoThirdsIsMismatch()" classname="CoreSecurityTest" time="0.015"/>
+  <testcase name="rpcDisagreementAndFailuresNeverVerify()" classname="CoreSecurityTest" time="0.012"/>
+  <testcase name="thirdProofFamiliesAttachThroughSamePortWithoutChangingCore()" classname="CoreSecurityTest" time="0.014"/>
+  <testcase name="untrustedValidatorAndPinnedStakeMutationAreCaught()" classname="CoreSecurityTest" time="0.025"/>
+  <testcase name="recordHasNoPublicConstructorOrExternalMintApi()" classname="CoreSecurityTest" time="0.002"/>
+  <testcase name="twoRpcSameForgedStakeTableStillFailsPinnedTrustHash()" classname="CoreSecurityTest" time="0.015"/>
+  <testcase name="oversizedPayloadAndTransportErrorsNeverVerify()" classname="CoreSecurityTest" time="0.01"/>
+  <testcase name="rootlessVoteAndVoteSwitchAreAuxiliaryOnly()" classname="CoreSecurityTest" time="0.017"/>
+  <testcase name="duplicateVoteCannotAddStakeTwice()" classname="CoreSecurityTest" time="0.018"/>
+  <testcase name="badSignatureIsCaught()" classname="CoreSecurityTest" time="0.017"/>
+  <testcase name="bankHashIsNotComparedToBlockhashAndRootControlsConfirmation()" classname="CoreSecurityTest" time="0.025"/>
+  <testcase name="authorityMismatchIsCaught()" classname="CoreSecurityTest" time="0.013"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

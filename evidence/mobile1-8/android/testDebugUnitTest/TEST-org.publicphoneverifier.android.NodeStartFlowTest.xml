@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.publicphoneverifier.android.NodeStartFlowTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-10T10:27:26.636Z" hostname="runnervm5g69j" time="4.292">
+  <properties/>
+  <testcase name="userDeclaredOperatorLabelsDoNotMeetConfiguredRegistryPolicy" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.057"/>
+  <testcase name="importedProfileDoesNotTrustEmbeddedFlagsOrOperatorClaims" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.032"/>
+  <testcase name="legacySolanaAndAlpenglowCannotBeReportedSupportedWithoutAnAlpenglowPlugin" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.048"/>
+  <testcase name="guardedRunStopsWhenBatteryIsLow" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.03"/>
+  <testcase name="reviewedEthereumProfileConnectsAppStartToCommonRuntimePolicy" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.035"/>
+  <testcase name="readyOneTapQueuesExactlyOncePerControllerCall" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.029"/>
+  <testcase name="profileReplacementCannotRollBackStoredCheckpoint" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.028"/>
+  <testcase name="endpointDataAloneDoesNotCreateOrTrustProfile" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.04"/>
+  <testcase name="verifiedEthereumAdvanceRollsTheTrustBootstrapForwardWithoutRollback" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.068"/>
+  <testcase name="missingTrustProfileCannotQueueWork" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.019"/>
+  <testcase name="guardedRunAllowsUnpluggedNormalBatteryAndTemperature" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.031"/>
+  <testcase name="oneTapQueuesAndReportsOsDeferredConditionsTruthfully" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.028"/>
+  <testcase name="backwardsCheckpointBlocksStart" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.028"/>
+  <testcase name="policyPreflightDoesNotClaimOsOrScreenOffExecutionIsGuaranteed" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="2.572"/>
+  <testcase name="userDeclaredSourcesKeepStartDisabledAndExplainRegistryRequirement" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.371"/>
+  <testcase name="ethereumProfileDoesNotTrustAnOperatorLabelForAnUnknownEndpoint" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.028"/>
+  <testcase name="oversizedProfileImportIsRejected" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.027"/>
+  <testcase name="guardedRunStopsAtBatteryTemperatureLimit" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.029"/>
+  <testcase name="missingAuditedPluginIsUnavailableAndDoesNotQueue" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.039"/>
+  <testcase name="startingAgainClearsPreviousVerifiedResultForTheSameProfile" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.45"/>
+  <testcase name="profileRoundTripsAndSelectionPersists" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.025"/>
+  <testcase name="screenDoesNotAttributePreviousProfileResultToNewSelection" classname="org.publicphoneverifier.android.NodeStartFlowTest" time="0.268"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,7 @@
+src/main/kotlin/ethereum/Worker2EthereumExperiment.kt:196:68: warning: unchecked cast of 'kotlin.Any?' to 'kotlin.collections.List<kotlin.ByteArray>'.
+        val nextBranch = getter(update, "nextSyncCommitteeBranch") as List<ByteArray>
+                                                                   ^^^^^^^^^^^^^^^^^^
+src/main/kotlin/ethereum/Worker2EthereumExperiment.kt:197:63: warning: unchecked cast of 'kotlin.Any?' to 'kotlin.collections.List<kotlin.ByteArray>'.
+        val finalityBranch = getter(update, "finalityBranch") as List<ByteArray>
+                                                              ^^^^^^^^^^^^^^^^^^
+ethereum experiment complete: exactOutcomeEquality=true results=/workspace/scratch/b9b3117aeee5/mobile1-work-next/experiments/mobile1-independent-lab/worker2-ethereum/results

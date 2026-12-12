@@ -1,0 +1,158 @@
+{
+  "experiment": "mobile1-worker4-scheduler-comparison",
+  "interpretation": {
+    "adoption_status": "EXPERIMENT_ONLY_UNTIL_ANDROID_AND_DEVICE_COMPARISON",
+    "battery_claim": "none; WorkManager may coalesce independent requests, so invocation reduction is not measured mAh",
+    "cpu_time_and_memory": "measured for this Python scheduler plus mock SHA-256 workload only",
+    "network_bytes": "counted from fixed mock evidence size; no request was sent",
+    "worker_invocations": "logical application worker groups, not Android wake locks or JobScheduler wakeups"
+  },
+  "results": [
+    {
+      "accuracy_against_fixture": 1.0,
+      "adoption_gate_pass": true,
+      "cpu_time_seconds": 0.15182603,
+      "current_memory_bytes": 109232,
+      "fixture_correct": true,
+      "freshness_pass": true,
+      "max_completion_gap_minutes": 21,
+      "max_lateness_minutes": 9,
+      "network_bytes_fixture": 18874368,
+      "peak_memory_bytes": 109920,
+      "per_profile_attempts": {
+        "bitcoin": 96,
+        "ethereum": 96,
+        "solana": 96
+      },
+      "same_network_bytes_as_baseline": true,
+      "same_verification_ids_as_baseline": true,
+      "same_verification_outcomes_as_baseline": true,
+      "strategy": "per-profile-periodic",
+      "verification_attempts": 288,
+      "verified_results": 267,
+      "wall_time_seconds": 0.1533101259999512,
+      "worker_invocations": 288
+    },
+    {
+      "accuracy_against_fixture": 1.0,
+      "adoption_gate_pass": false,
+      "cpu_time_seconds": 0.134575675,
+      "current_memory_bytes": 81760,
+      "fixture_correct": true,
+      "freshness_pass": false,
+      "max_completion_gap_minutes": 27,
+      "max_lateness_minutes": 18,
+      "network_bytes_fixture": 18874368,
+      "peak_memory_bytes": 82464,
+      "per_profile_attempts": {
+        "bitcoin": 96,
+        "ethereum": 96,
+        "solana": 96
+      },
+      "same_network_bytes_as_baseline": true,
+      "same_verification_ids_as_baseline": true,
+      "same_verification_outcomes_as_baseline": true,
+      "strategy": "fixed-window-batch",
+      "verification_attempts": 288,
+      "verified_results": 267,
+      "wall_time_seconds": 0.13116831500019543,
+      "worker_invocations": 96
+    },
+    {
+      "accuracy_against_fixture": 1.0,
+      "adoption_gate_pass": false,
+      "cpu_time_seconds": 0.14222340099999997,
+      "current_memory_bytes": 96737,
+      "fixture_correct": true,
+      "freshness_pass": false,
+      "max_completion_gap_minutes": 26,
+      "max_lateness_minutes": 18,
+      "network_bytes_fixture": 18874368,
+      "peak_memory_bytes": 97425,
+      "per_profile_attempts": {
+        "bitcoin": 96,
+        "ethereum": 96,
+        "solana": 96
+      },
+      "same_network_bytes_as_baseline": true,
+      "same_verification_ids_as_baseline": true,
+      "same_verification_outcomes_as_baseline": true,
+      "strategy": "deadline-greedy-batch",
+      "verification_attempts": 288,
+      "verified_results": 267,
+      "wall_time_seconds": 0.1410244689998308,
+      "worker_invocations": 73
+    },
+    {
+      "accuracy_against_fixture": 1.0,
+      "adoption_gate_pass": true,
+      "cpu_time_seconds": 0.13977729100000003,
+      "current_memory_bytes": 86496,
+      "fixture_correct": true,
+      "freshness_pass": true,
+      "max_completion_gap_minutes": 20,
+      "max_lateness_minutes": 19,
+      "network_bytes_fixture": 18874368,
+      "peak_memory_bytes": 87200,
+      "per_profile_attempts": {
+        "bitcoin": 96,
+        "ethereum": 96,
+        "solana": 96
+      },
+      "same_network_bytes_as_baseline": true,
+      "same_verification_ids_as_baseline": true,
+      "same_verification_outcomes_as_baseline": true,
+      "strategy": "deadline-first-batch",
+      "verification_attempts": 288,
+      "verified_results": 267,
+      "wall_time_seconds": 0.13870581300011509,
+      "worker_invocations": 96
+    }
+  ],
+  "scenario": {
+    "actual_network_used": false,
+    "android_workmanager_used": false,
+    "battery_energy_measured": false,
+    "failure_generation": "sha256(seed|profile_id|occurrence), pass if first byte >= 16",
+    "failure_seed": 17,
+    "fixture_evidence_bytes_per_attempt": 65536,
+    "fixture_hash_rounds_per_attempt": 512,
+    "freshness_completion_gap_limit_minutes": 25,
+    "freshness_late_limit_minutes": 20,
+    "horizon_minutes": 1440,
+    "os_defer_trace_minutes": [
+      0,
+      3,
+      8,
+      2,
+      5,
+      1,
+      7,
+      0
+    ],
+    "profiles": [
+      {
+        "interval_minutes": 15,
+        "phase_minutes": 0,
+        "profile_id": "bitcoin",
+        "response_bytes": 65536,
+        "run_minutes": 1
+      },
+      {
+        "interval_minutes": 15,
+        "phase_minutes": 5,
+        "profile_id": "ethereum",
+        "response_bytes": 65536,
+        "run_minutes": 1
+      },
+      {
+        "interval_minutes": 15,
+        "phase_minutes": 10,
+        "profile_id": "solana",
+        "response_bytes": 65536,
+        "run_minutes": 1
+      }
+    ]
+  },
+  "schema_version": 1
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ethereum.EthereumSyncCommitteeTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-10T10:26:08" hostname="runnervm5g69j" time="39.6">
+  <properties/>
+  <testcase name="three real mainnet updates pass BLS aggregate verification and core 2 of 3 gate()" classname="ethereum.EthereumSyncCommitteeTest" time="11.417"/>
+  <testcase name="sync committee quorum boundary is exactly 342 of 512()" classname="ethereum.EthereumSyncCommitteeTest" time="0.002"/>
+  <testcase name="mainnet execution header branch is checked and mutation is rejected()" classname="ethereum.EthereumSyncCommitteeTest" time="0.03"/>
+  <testcase name="captured public Beacon updates verify real 1931 to 1932 committee handoff()" classname="ethereum.EthereumSyncCommitteeTest" time="10.625"/>
+  <testcase name="standard Beacon API updates array parses a real mainnet update()" classname="ethereum.EthereumSyncCommitteeTest" time="0.014"/>
+  <testcase name="tampered aggregate signature does not verify()" classname="ethereum.EthereumSyncCommitteeTest" time="3.429"/>
+  <testcase name="header SSZ root has fixed 32 byte output()" classname="ethereum.EthereumSyncCommitteeTest" time="0.002"/>
+  <testcase name="fork signing boundary uses previous slot fork and period rules reject skips()" classname="ethereum.EthereumSyncCommitteeTest" time="0.001"/>
+  <testcase name="signature freshness and checkpoint advancement fail closed at boundaries()" classname="ethereum.EthereumSyncCommitteeTest" time="0.001"/>
+  <testcase name="wrong fork version produces a different invalid signing domain()" classname="ethereum.EthereumSyncCommitteeTest" time="3.497"/>
+  <testcase name="real mainnet updates verify committee transitions from 1929 through 1932()" classname="ethereum.EthereumSyncCommitteeTest" time="10.579"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

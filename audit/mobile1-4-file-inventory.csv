@@ -1,0 +1,256 @@
+﻿경로,기능 분류,역할 및 연결,SHA-256,바이트
+.github/dependabot.yml,자동 시험·보안 구성,GitHub Actions/Dependabot 실행·트리거·권한 설정,f6ff9a16e88ad90f6db87d6bdb15fa9a0f82a9a058cedefec37f7558bf1689b4,387
+.github/workflows/ci.yml,자동 시험·보안 구성,GitHub Actions/Dependabot 실행·트리거·권한 설정,a75382d5b40ccb42d2b1262131e6045b3553e119ea30ba4e809ec8b4640a9be5,3928
+.github/workflows/security.yml,자동 시험·보안 구성,GitHub Actions/Dependabot 실행·트리거·권한 설정,6021b535cc3862d05e6d9a9459719cfa057d96e9c0ae1133f9af52e19ba8694b,3203
+.gitignore,루트 안내·보조,저장소 안내 또는 보조 파일,190fb775aaa5ebf939aeab3412bf4911b98439d34e611c0c322355fc76d87303,68
+README.md,필수 기술 문서,프로젝트 기준·인수인계·단계별 개발 보고,0c1ea78ef157c62e618eb7d132b46fe14c39a54b43ba99e11f8fae1b36f40849,2069
+adapters/bitcoin-pow/build.gradle.kts,체인 연결 부품,bitcoin-pow: 체인 모듈 빌드 구성,0ad8e68e90197b3477863a2d0c25972adec3a2f431c1ac4d39cb726650c3c632,461
+adapters/bitcoin-pow/src/main/kotlin/bitcoin/BitcoinHeader.kt,체인 연결 부품,bitcoin-pow: 체인 증거 해석·암호/합의 검증,076091d71eea66d4412a9a725d9b144af78a0d21956b8a59df1a3af9d215ae54,9300
+adapters/bitcoin-pow/src/main/kotlin/bitcoin/BitcoinLiveAdapter.kt,체인 연결 부품,bitcoin-pow: 체인 증거 해석·암호/합의 검증,2aa7e78585d8bf10f4fec382c615e9564717336e03cfd024f5b706ab65f186a6,19269
+adapters/bitcoin-pow/src/main/kotlin/bitcoin/LiveCheck.kt,체인 연결 부품,bitcoin-pow: 체인 증거 해석·암호/합의 검증,6047b65d888cff27a2ea6dcf7ff6f2978e775ce979464314aa6a251cbd11b94e,1007
+adapters/bitcoin-pow/src/test/kotlin/bitcoin/BitcoinLiveAdapterTest.kt,체인 연결 부품,bitcoin-pow: 체인 검증 단위·회귀 시험,771e4ee22736f12c49f37f0fdab2bc1d25f3b08dd70a5d0f604b38a6b8f7be2e,12317
+adapters/bitcoin-pow/src/test/kotlin/bitcoin/BitcoinPowTest.kt,체인 연결 부품,bitcoin-pow: 체인 검증 단위·회귀 시험,ca956f769f0d2910bffca1c8aa333d296d0fb642ca6cc8cd6c16ce14cf013377,13020
+adapters/ethereum-sync-committee/build.gradle.kts,체인 연결 부품,ethereum-sync-committee: 체인 모듈 빌드 구성,78692a4c2b1d20fccf88b31b9ecd8594b5525efa3c3b09a30e03fe86bb4f1dd5,437
+adapters/ethereum-sync-committee/src/main/kotlin/ethereum/EthereumBeaconApi.kt,체인 연결 부품,ethereum-sync-committee: 체인 증거 해석·암호/합의 검증,31191e0b5dbe5297ed7257928b30be962f07833c937a639af5d757cc2951be3f,9145
+adapters/ethereum-sync-committee/src/main/kotlin/ethereum/EthereumLightClient.kt,체인 연결 부품,ethereum-sync-committee: 체인 증거 해석·암호/합의 검증,3213256068681a116b62a893f63e252e1e19ef6ca09306b8e7c1a76868f30b41,31661
+adapters/ethereum-sync-committee/src/main/kotlin/ethereum/EthereumMobilePlugin.kt,체인 연결 부품,ethereum-sync-committee: 체인 증거 해석·암호/합의 검증,e3232c85a9a74891802702dbc4e936b9408fa57e00f3ecb11b3dc5832f125500,6288
+adapters/ethereum-sync-committee/src/main/kotlin/ethereum/EthereumSyncCommittee.kt,체인 연결 부품,ethereum-sync-committee: 체인 증거 해석·암호/합의 검증,818f2ae611013fcbcb44d319637c0e1548303584c096df0b51491a73012c62d0,7210
+adapters/ethereum-sync-committee/src/test/kotlin/ethereum/EthereumBeaconApiTest.kt,체인 연결 부품,ethereum-sync-committee: 체인 검증 단위·회귀 시험,2dde1839fccd754aa757a2b24a05c68698d2bc30f6bc5a1f2d5fb19db9eea397,12020
+adapters/ethereum-sync-committee/src/test/kotlin/ethereum/EthereumSyncCommitteeTest.kt,체인 연결 부품,ethereum-sync-committee: 체인 검증 단위·회귀 시험,50cca082e82657e616cced619f1cc0cb860353047b8c744fa261b7caae45c095,14617
+adapters/ethereum-sync-committee/src/test/resources/live-attempt/README.md,체인 연결 부품,ethereum-sync-committee: 체인 시험자료 및 원시 증거,7b66f39b6b7a26c3bdaf235923ae553cc7c784043443d4b8833def5241f31139,896
+adapters/ethereum-sync-committee/src/test/resources/live-attempt/bootstrap.headers,체인 연결 부품,ethereum-sync-committee: 체인 시험자료 및 원시 증거,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,0
+adapters/ethereum-sync-committee/src/test/resources/live-attempt/finality.headers,체인 연결 부품,ethereum-sync-committee: 체인 시험자료 및 원시 증거,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,0
+adapters/ethereum-sync-committee/src/test/resources/live-attempt/raw-attempt.log,체인 연결 부품,ethereum-sync-committee: 체인 시험자료 및 원시 증거,71783de9f1a3926f9f0be5988fefeeea0917688ef20800df95f72de47e7d4dbf,542
+adapters/ethereum-sync-committee/src/test/resources/live-attempt/updates.body,체인 연결 부품,ethereum-sync-committee: 체인 시험자료 및 원시 증거,e984e31b94c2dbdc83f9b296d8e5d28f23a35edce89b0a28fadb5e3a5567a246,114795
+adapters/ethereum-sync-committee/src/test/resources/live-attempt/updates.headers,체인 연결 부품,ethereum-sync-committee: 체인 시험자료 및 원시 증거,bded783d59a301e0777261a7d55c1fc1f4792b73bce3bfa9bda32a7be60ca244,296
+adapters/solana-alpenglow/build.gradle.kts,체인 연결 부품,solana-alpenglow: 체인 모듈 빌드 구성,7c53983e5a4f7d4b39811deed7a674f52bcf402f6472618540329ecada4fac84,515
+adapters/solana-alpenglow/src/main/kotlin/solana/alpenglow/SolanaAlpenglowAdapter.kt,체인 연결 부품,solana-alpenglow: 체인 증거 해석·암호/합의 검증,0ac48a131a74c8444ac590aa95e58bd1f5c7d72828d5aaacf1ac280cdc03341a,44121
+adapters/solana-alpenglow/src/test/kotlin/solana/alpenglow/SolanaAlpenglowAdapterTest.kt,체인 연결 부품,solana-alpenglow: 체인 검증 단위·회귀 시험,5ca68ce9341ba1e6f47429f3a289e9e77b78fa105071e94f973d78a185b88da8,13472
+adapters/solana-alpenglow/src/test/resources/vectors/official-rankmap-epoch-1108.json,체인 연결 부품,solana-alpenglow: 체인 시험자료 및 원시 증거,c74625aaa36494cb4b64a7c7434b354edc0b007bef9e86c80821ff52c2ce06b0,159764
+adapters/solana-alpenglow/src/test/resources/vectors/pipe-mainnet-slot-478807913.json,체인 연결 부품,solana-alpenglow: 체인 시험자료 및 원시 증거,1be90a73dd3c5ebf18d9996159fc91b27bacf0ffdf538820daa90c2b2c9536fb,148486
+adapters/solana-alpenglow/src/test/resources/vectors/pipe-voters-epoch-1108.json,체인 연결 부품,solana-alpenglow: 체인 시험자료 및 원시 증거,9fbbc3c8525b406e4918a77b3027e4ab6f18d5c5bed54974954fc7e859382b71,161311
+adapters/solana-compatible/build.gradle.kts,체인 연결 부품,solana-compatible: 체인 모듈 빌드 구성,7a57635fd445dcd4129bfe00af599f72305ff21e4c3f98050034de4cf5382577,216
+adapters/solana-compatible/config.example.json,체인 연결 부품,solana-compatible: 체인 모듈 빌드 구성,6a80c21257024fd9067e0c11221deda7d92cadf7cce53df33dd78d6f2bae7d6b,322
+adapters/solana-compatible/src/main/kotlin/solana/Main.kt,체인 연결 부품,solana-compatible: 체인 증거 해석·암호/합의 검증,e835712742e850847308cf2895466b11f651cf358902fff9a5bae2a8ba24d617,3214
+adapters/solana-compatible/src/main/kotlin/solana/SolanaCompatibleAdapter.kt,체인 연결 부품,solana-compatible: 체인 증거 해석·암호/합의 검증,dd28a1eefa6614c44e8dddb9122ba11148f1720ab8ac2453e483266ef49d7baf,22146
+android/app/build.gradle.kts,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,74ed876a6b723668e806c4af4cc6c36a0d4729f7f9281cd758d1ae6f88e20a1f,1946
+android/app/src/main/AndroidManifest.xml,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,26c6ea47ff9e44a0a4ff18554a34e946df5cdee23fcd110b50b79b8243ff6aa5,726
+android/app/src/main/java/org/publicphoneverifier/android/AndroidEd25519Verifier.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,23608d0dcf82b16b60b7574ce7e20166a727de6826209f2f33ffc4a6fb612f57,815
+android/app/src/main/java/org/publicphoneverifier/android/BitcoinConfig.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,8bf4a593331863364336ddebaa7cbe318cb4c6b2ec9f1ab187e363a6b5032413,9289
+android/app/src/main/java/org/publicphoneverifier/android/DeviceSigner.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,dd631eeb738f6d02bbc7403166da6009ab62150e4c87874d11d390862b1641a8,9796
+android/app/src/main/java/org/publicphoneverifier/android/EthereumConfig.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,f53c7d6871843eba3d3e36a00093f0f56bdc99ff7240e1ac3ce3661c01d5f17f,8107
+android/app/src/main/java/org/publicphoneverifier/android/HttpUrlConnectionEvidenceTransport.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,c3fa188e5c1a1f1bae63c4a70a4a596d1fa6a0aa27ec3e74ecde1f5c81e0a560,7128
+android/app/src/main/java/org/publicphoneverifier/android/KeyAttestationVerifier.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,1bcabb4486ec794aea41b7a6dbe3dae35a02092b55f70ae32d684879e98bc9a8,4919
+android/app/src/main/java/org/publicphoneverifier/android/LegacyNodeWorkMigration.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,0529ed28b3b19e7a03760d1dbe3a317503db95a736d6f47c2c91a244df6ec30f,455
+android/app/src/main/java/org/publicphoneverifier/android/MeasurementJournal.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,322caaa465f63435d17224643263bc2e032d42deb6d3f2cd42147147a82f7224,12165
+android/app/src/main/java/org/publicphoneverifier/android/MobileNodeController.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,cb258db4ec5069246f17c644071cb7ab6f6aaf7d81abc224fc7f90cf8949ba5b,8612
+android/app/src/main/java/org/publicphoneverifier/android/NodeConfig.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,2db719a6d36e67b8161513c524923c9e55bd551082d0e48027d8c394416635fc,3728
+android/app/src/main/java/org/publicphoneverifier/android/NodeProfileStore.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,0527ea39d78700afe3cc2e52f9fc49d60d1f8d7c306548a2740fd2de8177a263,9993
+android/app/src/main/java/org/publicphoneverifier/android/NodeWorker.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,b188b0bfbb724a5510f85da4644848aa076300c5780e6c3e3b917ec73e6e261b,20283
+android/app/src/main/java/org/publicphoneverifier/android/PeriodicNodeWork.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,52312691427cb1b7ab7bb5eb777309c18542e27bdef7d69f4c6ac1e3a9726efd,1978
+android/app/src/main/java/org/publicphoneverifier/android/RecordStore.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,44428f5a91859ca1b425ce7b003ca512eaf1c9e09f47afdf21a4635e4e09b294,13590
+android/app/src/main/java/org/publicphoneverifier/android/RunPolicy.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,9dfb7347320b9cdef37420c416867435feb7794c7cd7de7c23bea130e602cbe5,1798
+android/app/src/main/java/org/publicphoneverifier/android/RunReadiness.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,4822dfdaba75ccd8c5db8291bbb570abd39f185792d933d5c2b1f71e4772dff1,1464
+android/app/src/main/java/org/publicphoneverifier/android/SignedRecordPayload.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,025cc6be46f7c9d0b75efe507babf74adcb5bd8fda22355c61c4fae524c22b37,11227
+android/app/src/main/java/org/publicphoneverifier/android/StatusActivity.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,f3da97ad05311dadaf1461fd1a97d2dcb9023f1ba5e627a2cef0e1ebfab98cc8,26816
+android/app/src/main/java/org/publicphoneverifier/android/VerifiedRecordCodec.kt,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,7b904197d1cbef31bdbbf9ef2280b990caad0eea4c41b5b6dfe6b6398040dbb8,3664
+android/app/src/test/java/org/publicphoneverifier/android/AndroidModuleTest.kt,Android 제품·자동 시험,Android 화면·작업·저장·보안 정책 단위시험,0bbeec942e39d3fc49c68399485e4b3e0c1b13b34ec79aa43b53cb61931b73c4,21891
+android/app/src/test/java/org/publicphoneverifier/android/HttpUrlConnectionEvidenceTransportTest.kt,Android 제품·자동 시험,Android 화면·작업·저장·보안 정책 단위시험,8c8f4a12d8d2077fc52c76b65b4dc4db5f806d1ddfe9b8927d4a88a973f2a139,10969
+android/app/src/test/java/org/publicphoneverifier/android/LegacyNodeWorkMigrationTest.kt,Android 제품·자동 시험,Android 화면·작업·저장·보안 정책 단위시험,b5fa2181fb7bfdb32892453095c80da3bad0d284899ab96d869c7b1288b4d02e,653
+android/app/src/test/java/org/publicphoneverifier/android/MeasurementJournalTest.kt,Android 제품·자동 시험,Android 화면·작업·저장·보안 정책 단위시험,741b8c6c4aee716c4c463a2c4f66742154b90bee89df97627c9dec50457cbffa,4409
+android/app/src/test/java/org/publicphoneverifier/android/NodeStartFlowTest.kt,Android 제품·자동 시험,Android 화면·작업·저장·보안 정책 단위시험,8cba3a1f205a5aa6b46ad43a633b3abb15218ffbf03456a477d0442e62c3e87a,15010
+android/app/src/test/java/org/publicphoneverifier/android/RunPolicyTest.kt,Android 제품·자동 시험,Android 화면·작업·저장·보안 정책 단위시험,824f3516ace05aecb967c13c5af0256e48158cc3aa60a120ed2a3d7b51ec73bf,2277
+android/app/src/test/java/org/publicphoneverifier/android/StatusActivitySchedulingTest.kt,Android 제품·자동 시험,Android 화면·작업·저장·보안 정책 단위시험,57b01c5b9fa1fd3adc8dd2f82700e8b4173f605e5f38ae123028fd0c98b69b6a,1830
+android/build.gradle.kts,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,e385477be14ee87a0149c2c3fcf85ac5b79764c3808ae51dd56101826417e0c6,143
+android/gradle/wrapper/gradle-wrapper.jar,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046,43583
+android/gradle/wrapper/gradle-wrapper.properties,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,cdab1ffb439219b1db125e3c99a86cf2424f8762b9b3faa404ed061e3635ecde,251
+android/gradle.properties,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,d5f372c6d46ad7c8d33f714bfae564eb5e1d73a159c495df9bc782b33e3567c2,100
+android/gradlew,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,9cbbb4d68ff7fb5211c4d58f598ac9d8664c05fdcd1e5f59b7f2c3ac1ee00af0,8784
+android/settings.gradle.kts,Android 제품,앱 화면·플러그인 연결·저장·키·WorkManager 구현/빌드 구성,f7e1228add1ced8d834a0919a57c2ce076303eaeb65fd16cc280afed89baf802,863
+artifacts/mobile1-4-debug.apk,Android 제품,최신 CI APK 또는 그 체크섬,6c2914ff717675356ce6f1b1dd12900890cfca638328cc0d66ad1e38b51b892f,7505271
+artifacts/mobile1-4-debug.apk.sha256,Android 제품,최신 CI APK 또는 그 체크섬,c19047c81bd2aedc085cced6bcee0687cfadeefe4c738d11e33e50f5a85a1734,86
+audit/architecture_recheck_and_experiment_candidate.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,e1f1df3dabf5da0f440c377984d2255a747db6423973f35e1ed4211042ece4df,8444
+audit/mobile1-1-worker6-independent-audit.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,f8b591aca10ce56874588a526f5ac3c35ccb6a98e582d4d00a20449325a3f4f8,9008
+audit/mobile1-2-supervisor-review.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,c6dde66fad9b61a6c2b53de8cbc6524cc085ac6da12ff9d425e179616b322f6c,4019
+audit/mobile1-3-worker1.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,0209b18a50cddaae9c7b9cc78b51c06c3c2a02d29609f70922adb613e9282a39,8212
+audit/mobile1-3-worker2.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,27caf1abfd9f9228c3f3cd79ee1db62f07aa57491742e825ad33a4ee28a0e5fd,7030
+audit/mobile1-3-worker3.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,a8da5204696a6a07f1f0d7ee2a060a9952c9e294177d310f95e18172b76a6fbc,7073
+audit/mobile1-3-worker4.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,7c4781ea35878da02026f8a70a187cfd6b39229fa8ec80cf0042d57ce7fd72f2,5881
+audit/mobile1-3-worker5.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,f50d90b4116fa4f147e3830e15f3a753f535ba9ff2222db305eb6a7c73f42026,9234
+audit/mobile1-3-worker6-independent-audit.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,545208630cfdfbbd77eaecbe6c26b16a9d5c96e7b7cdd77fc6254e12badd4b30,4404
+audit/mobile1_independent_test_review.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,c8cefbc0841d2ac5554f16d33325b5e0abfe4128580737d26be6c7a3a71388fe,11167
+audit/worker1-core-migration-plan.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,7ef58cab1fca5a00ad9570214b44031a5bb88a19c626abc0bdb66dcb88129169,15978
+audit/worker1-core.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,acb963d46e2db678102d4cc8328b433743c5ac5ee1a702f7979615a5fa540ab7,12600
+audit/worker2-ethereum.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,afc65db71e20976cc17992af2f8d245877fd361717cad836ffb58a0b0e8f644b,9679
+audit/worker3_btc_plugin_feasibility.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,8453f0f1574c8557da8cff1ad9f1dc21885014d0c8cb05d443e22956b8706b37,6167
+audit/worker3_btc_solana.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,c700469b2128d1fa9fd5372ffa7aa949ac7f32272f727c1fbfca60b0c4edec61,13894
+audit/worker4_low_power.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,485508ccee290909dd20ceec34480d88b18ea3d73745254ea5dc04ae0ccedcf8,10254
+audit/worker5_android_ui.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,f08306156e865a0327e287b4f6c7c7c72586fa0b036fb765de7bad4660821a4e,8141
+audit/worker6-independent-experiment-verification.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,a01610a35c81091f0204fec5074a1c4997bd0f3a3a2e81106d545d7603f35fc6,11215
+audit/worker6_final_audit.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,9c7d73309b6c376e4bf14b5382df420e2232339a7c189247ac626dd30f430dae,8106
+audit/worker6_independent_security.md,감사 및 검사 근거,이전 점검 기록 또는 파일별 역할·SHA256 인벤토리,5e963315941f81aa3eef005b588876cd09584d7be77bf7caeb6ebaf543bc003f,16113
+build.gradle.kts,빌드 구성,"Gradle wrapper, 모듈 및 의존성 설정",626192f9d4c71fc03babdf749b2f71edfc1ffd3056701a14d0655931a6f1bbd8,124
+core/build.gradle.kts,검증 엔진,공통 검증 엔진 시험,e508b4aa7d900a0b9804237055169bdc9c2ccaec1585c20460615b4a7e696c20,54
+core/src/main/kotlin/core/MobileRuntime.kt,검증 엔진,공통 증거·신뢰·검증·체크포인트 구현,8d3e64193ff37721ca6053bb4f71ec824d933bb8114f563c3101ce0b24c0e433,31344
+core/src/main/kotlin/core/Protocol.kt,검증 엔진,공통 증거·신뢰·검증·체크포인트 구현,dea6fe4d664c291871fcd07009341ada4d97fbc0695f02e088b80bc3d8f2bea1,13300
+docs/N2-1-2-개발보고.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,2801a3725cafb0d6e23a968fd3f1b81ff13ed555300421639d654092b458d4eb,9847
+docs/N3-인수인계.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,a4e4677547700e1b5c4d775b3e5dd08d670f8877c0afe3a7c9661e5ff06c3f86,4013
+docs/adapters/ethereum.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,765cc1c600b461b43969fee9db4ed80ac39049e9a59733e7d71ce52cf9b91f20,1570
+docs/adapters/solana-alpenglow.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,f783dcbba459e7e1bfe816e20f32a8e7af1226b665490241fece5c42a552cd77,9947
+docs/mobile1-plugin-contract.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,8f8a8e734f2c03811b640db9a27af7ec4969749fc39583e2d2d1328539a4ba16,9343
+docs/mobile1-release-gates.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,8071b2ca60adeb7f041e97abbba199a0bac77b33f4f1a021fca40fde4e0475de,7327
+docs/reports/#Uccb4#Uc778#Ubd80#Ud4882-4-#Uac1c#Ubc1c#Ubcf4#Uace0.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,61936dfd97cde2e249cf193c0e0cbb0875c5ebda444d3b976f7038ed52b76442,938
+docs/solana-vote-wire.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,82a123fbded0aa1139c6f8391859c160ea38a6d5652c1875072e9752819b3fba,3390
+docs/기준서-v1.pdf,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,e40ffe8079d1514c8327b929672a7ae7557386bfcf4eb1e1c1657bb7b20a26da,651700
+docs/모바일1-완성및오픈-작업순서설계.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,eafb7c1cb2cfd88d408a3c521846fbcea830b598f25081a50ad27335a22e89ad,15597
+docs/배터리측정절차.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,688663d46a09067fd4383d9f2a72499c5bf48e5bc0566d2c5d93ed2624878437,13325
+docs/안드로이드1-1-개발보고.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,f2685e62ae7a8214862c06d7722bf30129cb602caaa7dd92691c3ab4345571c7,5555
+docs/안드로이드1-2-개발보고.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,ba2a8fb6f6c7cf376db89dd591f8cd63fbb04e4bc87565a845bc62782aeccfea,5382
+docs/어댑터-규격.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,d8efd9d328a1294c2704c24322e0ea4665f7c8bf399824615a5825d4039d1808,4227
+docs/체인부품2-1-개발보고.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,153744169edb4ed0b637ddeda43dfc978afad70d21b4496d8d8164f9bbcc7809,4464
+docs/체인부품2-2-개발보고.md,필수 기술 문서,어댑터 규격·실행·제한·절차 문서,38fa45e1fb027d0d65d0efaa718275ed6ed2ed36594dda291e26eb81fd11b149,3659
+evidence/mobile1-3-solana-api-live-attempt.log,실험·검증 근거,이전 시험에서 확보한 증거 원자료,5cbb0a335ba5bfcdd49855b44a1a3d0de66b232848287dada379bf8f65668a87,519
+evidence/mobile1-android-gradle-attempt.log,실험·검증 근거,이전 시험에서 확보한 증거 원자료,3e38e870bb6aaa2728bae362b90b69dab76d2c52664ed49a2a4a208686af103f,1140
+evidence/mobile1-ethereum-live-attempt.log,실험·검증 근거,이전 시험에서 확보한 증거 원자료,4e096cc5a0dd6c8ff12a3a132393b2312f24ca0744f334c665cecfd3395c681a,2590
+evidence/mobile1-jvm-validation-manual.log,실험·검증 근거,이전 시험에서 확보한 증거 원자료,49055d9237b1146bff64f8c2cf679c7d66388098a3f21eabd23bc7c2a0abc64d,1215
+evidence/mobile1-runtime-contract-test-manual.log,실험·검증 근거,이전 시험에서 확보한 증거 원자료,223f64d25c7a9b709211e8eb90bcf83c97f0b41f7c0a066e94d7fa2a62f7f02b,863
+evidence/mobile1-transport-manual-check.log,실험·검증 근거,이전 시험에서 확보한 증거 원자료,dd35de8b521cc560c5200a01b9283f84b3899c159758731c7790c0b6f359f30c,1304
+experiments/mobile1-independent-lab/api/build.gradle.kts,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,7584ba8a361a49d94786528200f0b5d1a7623d7222a518e2b78f0a4e210fb826,59
+experiments/mobile1-independent-lab/api/src/main/kotlin/mobile1/lab/ExperimentApi.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,b398b334338d59eb734b5e9059f2dffe47cef7f50d35d782f2bd99d3dddb2ba1,3594
+experiments/mobile1-independent-lab/app/build.gradle.kts,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,0c310c87d49f012da3534fbea47fe913364a19838f6753a82d6a8873f5489eb8,1900
+experiments/mobile1-independent-lab/app/src/main/AndroidManifest.xml,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,1fcbd586d3939b578af67248bcc462b0e9b3764ce7a35749d091040275a35cdf,549
+experiments/mobile1-independent-lab/app/src/main/java/mobile1/lab/app/ExperimentActivity.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,1f2e79614ee59786869f610455e8ce5e45e5c1375a4a6a553ccbac91995703d2,12982
+experiments/mobile1-independent-lab/app/src/main/java/mobile1/lab/app/ExperimentJson.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,fb2231ad63b6c3644237c28138b608ffd6ea554dc653ca49f6cc660ebf680969,2116
+experiments/mobile1-independent-lab/app/src/main/java/mobile1/lab/app/LabUiModel.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,500222b24de675172e4327ed3e5bcf8fd395d0d8a36af36c67164dd9d0f3422d,3265
+experiments/mobile1-independent-lab/app/src/test/java/mobile1/lab/app/LabUiModelTest.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,21293275165191157a73b1841f533bce7d36d4b5beebcba836163f0f8e176fa2,2344
+experiments/mobile1-independent-lab/build.gradle.kts,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,8332b84d37b5f54902c7c09d158ffe55dd29e0c4166d5e8383fb4417c6d0d199,207
+experiments/mobile1-independent-lab/gradle/wrapper/gradle-wrapper.jar,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046,43583
+experiments/mobile1-independent-lab/gradle/wrapper/gradle-wrapper.properties,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,cdab1ffb439219b1db125e3c99a86cf2424f8762b9b3faa404ed061e3635ecde,251
+experiments/mobile1-independent-lab/gradlew,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,9cbbb4d68ff7fb5211c4d58f598ac9d8664c05fdcd1e5f59b7f2c3ac1ee00af0,8784
+experiments/mobile1-independent-lab/settings.gradle.kts,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,87a8c84be26e373e9b0a74c7e25f5a176ec90b8d1ec15e4c0ac52095eb7ffe72,477
+experiments/mobile1-independent-lab/supervisor-combined/build.gradle.kts,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,1272b9c4e6f02702ce1f664e16d6f4f8286a69287ef4f4cea559d602e8f7e719,825
+experiments/mobile1-independent-lab/supervisor-combined/results/none/combined-results.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,f7d599a398e6cbb6ac21b8367dcd41f049177548587adf578d4a921fe47d9862,802
+experiments/mobile1-independent-lab/supervisor-combined/results/none/combined-results.json,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,893ed8902450fa2584aa969c2d80ca14ed3d429113a083c5fb928159618cec5b,5401
+experiments/mobile1-independent-lab/supervisor-combined/results/source-mismatch/combined-results.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,fab14c4be2cc8805fb4434835b0f9afd307c4aa054bf4dee05d8c2499a6edb57,802
+experiments/mobile1-independent-lab/supervisor-combined/results/source-mismatch/combined-results.json,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,95b9578ab676831bbb410c803cc808f351f4d4df1631c6d8bc3bc4fdc7e23016,5580
+experiments/mobile1-independent-lab/supervisor-combined/results/tamper/combined-results.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,d070525895102f0c9f49f38e62381ba8e316d8a5aeddf1cd0f9584ff170c444a,802
+experiments/mobile1-independent-lab/supervisor-combined/results/tamper/combined-results.json,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,9e029624009683ef703a793d2fd0fc42f13f3fcc941a8d5880a106d0c40f0bd1,5571
+experiments/mobile1-independent-lab/supervisor-combined/src/main/kotlin/mobile1/lab/supervisor/CombinedExperiment.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,0a85e81786e60acdc5c3411f0f0bd3158dea2bc5c38c39a4ca8122a58b9d7602,5786
+experiments/mobile1-independent-lab/supervisor-combined/src/main/kotlin/mobile1/lab/supervisor/CombinedExperimentCli.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,385fa2809995089407b260da5c272d4dc6ade3a19dd726f4b18c8f144ce374ac,2166
+experiments/mobile1-independent-lab/supervisor-combined/src/main/resources/META-INF/services/mobile1.lab.MobileExperiment,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,ef005be2c3c7e53a08f87c98222356ffee6292652e6312721991cd610192609b,42
+experiments/mobile1-independent-lab/supervisor-combined/src/test/kotlin/mobile1/lab/supervisor/CombinedExperimentTest.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,fb0bef653bd5c5d3856221ccdcee7edb01bdcb2194f66b1bd082a89c2085d705,1629
+experiments/mobile1-independent-lab/worker1-proof/README.md,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,2d92a558a57c2355a66f00dde5bb60796b2cd2113f853e7ffeddb22cb6b5e6cd,3270
+experiments/mobile1-independent-lab/worker1-proof/RESULTS.md,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,62a0a74b03c4eb83df9928267b92c2b243c1d9b0616dae899bb5748bf1fe239a,4796
+experiments/mobile1-independent-lab/worker1-proof/build.gradle.kts,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,75e86995df0a5e8d8b9ea0318a728540eddf85e3121e8d08c2257f9303a5c425,999
+experiments/mobile1-independent-lab/worker1-proof/results/kotlinc-warning.log,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,22dc7d0542f169307d79b4e38fbad6e515a7bc76fb157bef711a96dd5c5f840b,847
+experiments/mobile1-independent-lab/worker1-proof/results/vector-sha256.txt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,08dd4c1404c021b12b391237679e657bfac653aa7efaeed6f6eb5b2ddfdc0e41,361
+experiments/mobile1-independent-lab/worker1-proof/results/worker1-main-20.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,a82070f4d7cc33409f47409279dae4e2f27f6f56e12b40b07b1ac0af8f452adc,1077
+experiments/mobile1-independent-lab/worker1-proof/results/worker1-scenarios.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,f6217a6b0c5353505c7e262da1a4fdcdd3b7ef76806022b76f82fdb4bb49d132,2990
+experiments/mobile1-independent-lab/worker1-proof/results/worker1-selftest.log,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,63449e3ce9075dd74d9e71bd50888430a89867aa6c9ea14e9af5cb7ce5547875,119
+experiments/mobile1-independent-lab/worker1-proof/results/worker1-tamper-5.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,cc1182bce9fc328b05b1cc894524bbfa05eb75dce64933f12e13678373410e08,1064
+experiments/mobile1-independent-lab/worker1-proof/src/main/kotlin/mobile1/lab/worker1/BitcoinHeaderHashExperiment.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,f75c203f8148d586fc4b91a057114d26364982ff79ae04ca312e7e8cc28252ee,20627
+experiments/mobile1-independent-lab/worker1-proof/src/main/kotlin/mobile1/lab/worker1/Worker1ProofCli.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,952aadd54a5d8e240fdb0151cb1e4f43fde6045b007577a8de1d1afcbbf5c7fe,1786
+experiments/mobile1-independent-lab/worker1-proof/src/main/kotlin/mobile1/lab/worker1/Worker1ProofSelfTest.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,cded96251930babe05c26ec22112ab39ec7651f2f11b46a7670966f558a3c293,5240
+experiments/mobile1-independent-lab/worker1-proof/src/main/resources/META-INF/services/mobile1.lab.MobileExperiment,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,1c7dae9b1cd8d1523b0a9d4d486307a103044be36218030e7f913a7ed7c77360,48
+experiments/mobile1-independent-lab/worker1-proof/src/test/kotlin/mobile1/lab/worker1/BitcoinHeaderHashExperimentTest.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,ec8b51b0c39776f4074ae57bd309db8f67161053955782db3448271ae19ffc44,1817
+experiments/mobile1-independent-lab/worker2-ethereum/README.md,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,a8b71ed845196d486057cb4eaccefd855b1d39a72672b0d5d9fb069c4dbb9ef5,3743
+experiments/mobile1-independent-lab/worker2-ethereum/build.gradle.kts,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,3eedf7286adf1f848a53e4403c0a1bc649d9b7af4ad16fff26ce5f967525be3a,1228
+experiments/mobile1-independent-lab/worker2-ethereum/results/ethereum-cli.log,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,59fcf5a8d867dfaea97046a72ed6365e613eeb6d611ee4911e5ba3e585556eb2,811
+experiments/mobile1-independent-lab/worker2-ethereum/results/ethereum-proof-experiment.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,9c7eb6471bdf5be822000a1cac102ccc32c4d5582ceffcf86523e122d99bf597,676
+experiments/mobile1-independent-lab/worker2-ethereum/results/ethereum-proof-experiment.json,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,9c03743be5b45e040c55a8da8fdc474f27f4542eae43a90a8ae7f0dfd39374b5,3905
+experiments/mobile1-independent-lab/worker2-ethereum/run.sh,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,21db1eabe4a76b57f9829e040e588d6bf6e1c6e449cf7a1e9f3528c41a7f99bf,1530
+experiments/mobile1-independent-lab/worker2-ethereum/src/main/kotlin/ethereum/Worker2EthereumExperiment.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,72ac469a49e9472f8eada6cc9fd4d052451eccfd0a594119b90b2c7cee1bfdc0,32422
+experiments/mobile1-independent-lab/worker2-ethereum/src/main/resources/META-INF/services/mobile1.lab.MobileExperiment,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,f035278a249da02c74ebe2219e8ed0041996dab7d8b5b2cfdca1b93c59ac047d,35
+experiments/mobile1-independent-lab/worker3-transport/README.md,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,e4c739adb0c1604f16b058036de5890d0d1b4e11c0194d264ec21a85ea32e253,4179
+experiments/mobile1-independent-lab/worker3-transport/build.gradle.kts,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,9f5a93be5184bb199969b0f3ea8b4464a98da895861f935286d89848b97ec5cd,1009
+experiments/mobile1-independent-lab/worker3-transport/results/429/worker3-transport-results.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,2a705d7d08ae4ea66122110e97fec90762ac94cbc2b997ef45667ccf8253eb00,720
+experiments/mobile1-independent-lab/worker3-transport/results/429/worker3-transport-results.json,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,980e304011d6fb13a03406f5d41c57bcfc6335302a20f9c2addf7f1d5eb9f48a,2550
+experiments/mobile1-independent-lab/worker3-transport/results/503/worker3-transport-results.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,c5d787f6bb86b586f9e7bdfd9c3c9988c26766f93f4c99ee943cd1d9f470bd4c,720
+experiments/mobile1-independent-lab/worker3-transport/results/503/worker3-transport-results.json,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,e665faec217cabb570ab92e15879b541a42f367e64e0637f42fb394cceb41f1b,2550
+experiments/mobile1-independent-lab/worker3-transport/results/latency-2ms/worker3-transport-results.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,e55ec03aac0a65d613036165b8d1250cbcbf0f8dad88c84c894712f9fc33aa6b,712
+experiments/mobile1-independent-lab/worker3-transport/results/latency-2ms/worker3-transport-results.json,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,d3478d4d382f17fa79872d0b7b6219d0a1b4e791a676fe2dc8c136beef2881dc,2542
+experiments/mobile1-independent-lab/worker3-transport/results/live-api-attempt.md,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,4b37e733d22c36f8006909c253fef15a7355621db06031d5489e7f38ede0c7c5,625
+experiments/mobile1-independent-lab/worker3-transport/results/none/worker3-transport-results.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,2b176b6ed4c15c8974f7c127cd361a535d2ba475fd62975bd4a4e84b065481cf,712
+experiments/mobile1-independent-lab/worker3-transport/results/none/worker3-transport-results.json,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,ddcf23cfd520f11ddfb1aafc627f784237404197b2d13ca94ad4578eb6021406,2542
+experiments/mobile1-independent-lab/worker3-transport/results/public-beacon-api-live-attempt.log,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,4ecb2fed7ba124cddf84b23e453518a028dc1bb019b9631988efabaacd4d0952,542
+experiments/mobile1-independent-lab/worker3-transport/results/source-mismatch/worker3-transport-results.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,61d9a8fdf81eee99f03291e7032ef1ba4fb5a042fb2b4ce41b91d3026a9f558a,712
+experiments/mobile1-independent-lab/worker3-transport/results/source-mismatch/worker3-transport-results.json,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,7522374872edc8399b67f613e66676162125d7527844dc32865d0703ebf1363b,2542
+experiments/mobile1-independent-lab/worker3-transport/results/tamper/worker3-transport-results.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,7af2b268ce0a7b76d3e1b0342c052a4b928be340295d5463d68364562bf8edf0,712
+experiments/mobile1-independent-lab/worker3-transport/results/tamper/worker3-transport-results.json,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,f2a1267b1e6abf623187b473debf82cf60ba72a07afbeed3d63496968588d4ee,2542
+experiments/mobile1-independent-lab/worker3-transport/results/timeout/worker3-transport-results.csv,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,85363641c9e442cfb9d7bd3864127cc4a346c574764e5d07c0744b99e8a05f37,670
+experiments/mobile1-independent-lab/worker3-transport/results/timeout/worker3-transport-results.json,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,d0ce4494333da035a41a42ca5184ca478622476738f0dbf1adc52b65cd619135,2500
+experiments/mobile1-independent-lab/worker3-transport/src/main/kotlin/mobile1/worker3/BoundedHttpTransport.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,dd32e253a5dc7d38f41aeb6b52f2f8828614a08118c8979d50b13ff63216ad0a,6265
+experiments/mobile1-independent-lab/worker3-transport/src/main/kotlin/mobile1/worker3/TransportExperiment.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,6c31fbb1c0298ba461f4ba454021ee2fee4061c43ffd1105117b836d4fd5a2e8,13829
+experiments/mobile1-independent-lab/worker3-transport/src/main/kotlin/mobile1/worker3/TransportExperimentCli.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,c741d1c41a7e1e0a55ccb151a2107932238ff540ba3ec19491a15c226829e95f,3046
+experiments/mobile1-independent-lab/worker3-transport/src/main/resources/META-INF/services/mobile1.lab.MobileExperiment,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,848bddc589ce3b956a31da2590b5b02584cf74ef0a8fe1dd77de4e16b22ae0ae,44
+experiments/mobile1-independent-lab/worker3-transport/src/test/kotlin/mobile1/worker3/TransportExperimentTest.kt,실험·검증 근거,experiments/mobile1-independent-lab: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,dd136b72a4cb32f1a4e445726ef97175bacae909aead4c26489758f362f2f594,6823
+experiments/worker4-scheduler/README.md,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,641eacf0f5b2ca7b508deadbda8db43233ceef5259d142b5019bde10e327635e,1724
+experiments/worker4-scheduler/android-runtime/README.md,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,25dc6289ce44c9f00823d735ebde250d4b77f550782945c1525b46a44080441c,3086
+experiments/worker4-scheduler/android-runtime/src/main/kotlin/mobile1/worker4/android/AndroidSchedulerProbe.kt,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,b2ea243b99f76964206a04e48abee2beb60c3a585d8ae3abd77c117a0d1f353b,8203
+experiments/worker4-scheduler/build.gradle.kts,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,b0137e37cc8b1f55b2797477b1d6c7208a7960c2d2f377d5b2cf9ebe23e166d6,717
+experiments/worker4-scheduler/raw-results/android-runtime-attempt-2026-12-10.txt,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,f5f0e8d6ba45a6b848d27537d9c15787749582722e72c654b59ed28cf93201e7,1418
+experiments/worker4-scheduler/raw-results/jvm-confirmation-2026-12-10/results.csv,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,2dd48dda8f518fe34284225e363bd4e81a23d0cf359890c629e3e18a086c8b90,934
+experiments/worker4-scheduler/raw-results/jvm-confirmation-2026-12-10/results.json,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,a0fb2597773cd23b4da8c568453781a5c2f9381d503864bb94a084264ea02852,6096
+experiments/worker4-scheduler/raw-results/kotlin-cli/results.csv,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,9cfa0ef599e902f50049f42a565e35db0015e1ff261f54f50eab3665696ab8fc,907
+experiments/worker4-scheduler/raw-results/kotlin-cli/results.json,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,9732d4d7dfb71a42ee986b60e2b1743165fa7d1452a0e208a2aae8b10703370b,6106
+experiments/worker4-scheduler/raw-results/kotlin-cli-tamper/results.csv,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,17db09a5c684895678f42068aa3cd939d372231510f58476fbe1a07cbe497a56,907
+experiments/worker4-scheduler/raw-results/kotlin-cli-tamper/results.json,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,dc13892e9290b63ac7a1127660b9ec153bf75ee01671aea836d062439418c1d3,6108
+experiments/worker4-scheduler/raw-results/kotlin-gradle-attempt.txt,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,b9657ba8d2515b655d43e06dfa3eb33ab4b8a47d22bfd6685d727d48cdebf3f9,582
+experiments/worker4-scheduler/raw-results/python-model/results.csv,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,95487d125ebac2c0da04af772ad1159a8eba0588a6eaef4c23b6a0c3c6c749f3,1126
+experiments/worker4-scheduler/raw-results/python-model/results.json,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,dd2292d328574368a74dcc21e1bdc940b55b702f0b9b937132e657e2ca0ca6ef,5003
+experiments/worker4-scheduler/raw-results/python-model/runner-stdout.json,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,df6fa3488137b2b9e9cd28ca49955e3011be016896cadb5c38307f598fa87011,3243
+experiments/worker4-scheduler/raw-results/python-model/test-output.txt,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,b98ed7c81fcc9c85eb6c85f1ae7e29316d9369bf862e9f95ae5c373d46e199aa,981
+experiments/worker4-scheduler/scheduler_experiment.py,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,9044fb23d6c23edb1a1ed78c483d2fbace6f91c775506c66779b9bc53ffdb6c6,13296
+experiments/worker4-scheduler/src/main/kotlin/mobile1/worker4/Worker4SchedulerCli.kt,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,752a80bdcb3e30999a69223379df676e934397ff615cd223937c431a420d1f66,3298
+experiments/worker4-scheduler/src/main/kotlin/mobile1/worker4/Worker4SchedulerExperiment.kt,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,8e8ebae571d4117f396d4b71b885b1bdfe098d5ee260964e2f1837482f4071cd,13707
+experiments/worker4-scheduler/src/main/resources/META-INF/services/mobile1.lab.MobileExperiment,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,e66914e7937448e8c32adc4e40610a8c513beeeab68e795829996d41bfdb1434,43
+experiments/worker4-scheduler/src/test/kotlin/mobile1/worker4/Worker4SchedulerExperimentTest.kt,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,0f1b07a8bc9d3dbb49288c008aaaaa8cd9021b88d29bb3aee5de90e91a1805c1,3605
+experiments/worker4-scheduler/test_scheduler_experiment.py,실험·검증 근거,experiments/worker4-scheduler: 과거 실험 코드·결과·원시 기록; 운영 엔진에서 분리,5bad8c5625c9ba1f2c8160677ec38e50d08da7961dced22c7aaeddc2e46b9c8b,2832
+gradle/wrapper/gradle-wrapper.jar,빌드 구성,Gradle wrapper/빌드 보조 파일,2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046,43583
+gradle/wrapper/gradle-wrapper.properties,빌드 구성,"Gradle wrapper, 모듈 및 의존성 설정",23b7b98fa7f086c7310fb49d39084bdb472003a03f3b8508b43098f381d53114,253
+gradle.properties,빌드 구성,"Gradle wrapper, 모듈 및 의존성 설정",36ab62c0fa2dd8f41a81b7367d41141c28e0e4a6d2e90dd6813b3a5cf28cd1a2,75
+gradlew,빌드 구성,"Gradle wrapper, 모듈 및 의존성 설정",9cbbb4d68ff7fb5211c4d58f598ac9d8664c05fdcd1e5f59b7f2c3ac1ee00af0,8784
+history-mobile1-1-report.md,필수 기술 문서,프로젝트 기준·인수인계·단계별 개발 보고,4267098ce55442162501074b9fa56577ff51765a24684892a62d86218984710e,7365
+settings.gradle.kts,빌드 구성,"Gradle wrapper, 모듈 및 의존성 설정",c50fbd321f95799bcf568245b81a9e54ab2ff8bd853440613213ce76b8b31102,560
+test/build.gradle.kts,자동 시험,체인간/공통 엔진 시험 코드 및 자료,a2de2bab341b8753bf7a7f14b8087e1ec32169fa0525c8f838af6600d09abdb7,509
+test/check_external_hosts.py,자동 시험,체인간/공통 엔진 시험 코드 및 자료,64461ba860a2eda2e050abbc14eddcd4c9ec964c2b4779243d92df5ed238c1a0,1133
+test/check_real_vectors.py,자동 시험,체인간/공통 엔진 시험 코드 및 자료,140fa35e80f5fcf0fdd74f4d68c11712c73f1060f67a5f532a789da7aada23e5,2084
+test/run_vectors.py,자동 시험,체인간/공통 엔진 시험 코드 및 자료,695d5e002d68f816afbf13a9cbf6c7bf17f42a38291d3e41c0414f117e219ce0,1616
+test/src/test/kotlin/AdapterRpcTest.kt,자동 시험,체인간/공통 엔진 시험 코드 및 자료,81f11455b3d69f6fad4b0eaa6817dd1c6f787586a497fcc4ef719d9eda6f93a5,12047
+test/src/test/kotlin/CoreSecurityTest.kt,자동 시험,체인간/공통 엔진 시험 코드 및 자료,08e2d95866c3f8f456e00f482a85232fff7c5b2672c7dcf6fc73bbecee0760ce,8612
+test/src/test/kotlin/MobileRuntimeContractTest.kt,자동 시험,체인간/공통 엔진 시험 코드 및 자료,ab3fe5840eebd825ad880a46ad554840688fd4744161b7b7fcdee33da541a891,26345
+test/src/test/kotlin/RealSolanaVectorsTest.kt,자동 시험,체인간/공통 엔진 시험 코드 및 자료,65f94fcc0369805a4ca994424462e7715c2d36c10b3f7cf20aa0ab6073741825,5181
+test/src/test/kotlin/SolanaVoteInstructionParserTest.kt,자동 시험,체인간/공통 엔진 시험 코드 및 자료,2df2bb8f76496ce029842ef235424d6997a73cb541013f872df1043b1f322948,2362
+test/test_snapshot_cli.py,자동 시험,체인간/공통 엔진 시험 코드 및 자료,5488a238b6b9ccc5d2e8410a913db680a54126bd97bf832444527b4809f67716,2287
+test-vectors/bitcoin/index.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,de41296be64ccd3068da709de7aa27d8de8dd74e371f3f07f84a3fb4d1d3b556,649
+test-vectors/bitcoin/mainnet-headers-836640-838662.hex,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,55c6fa086ac6ebea5836cfaa6942f7f76386ba54eb4e4e92295a39c612fa2402,325703
+test-vectors/ethereum/INDEX.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,e36fdc8a16df5787f8fad4075b337e80087d053ce69ae4e11323731fde53d5e0,967
+test-vectors/ethereum/mainnet-light-client-period-1929.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,aca3eb8376268f402a18e204b23f7884bf4716c41dd6aee2695d20a7d339ecae,118749
+test-vectors/ethereum/mainnet-light-client-period-1930.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,cda2f8ff531e13d577c0de9c528a790f8a4747021ab67449d0d60700d3ed81f6,118763
+test-vectors/ethereum/mainnet-light-client-period-1931.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,08e2761dc65eaf93c35ca60b0af5f5ea0413dec2c60f1475e70436b8567c03c8,118762
+test-vectors/real/INDEX.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,ef4eea0df0e47871c217b105e492052229718f37f5a1424567e0290340908a15,7416
+test-vectors/real/vote-08-323570120-3gUD8naQ.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,482c74dcad1a4f4245fb87996688838206f984c6c2bceec5c6a2fdc89aebea5c,1012
+test-vectors/real/vote-09-323570120-2xWdGNFo.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,faf6598530945dacec4df012fedfd365bf3ab9b0a43a095e8d446e544e60b865,1012
+test-vectors/real/vote-10-323570120-4VYYUku5.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,e0f69a78db128ae7eec7eddf556784e9c370da0746a6faf5c9d0f8de1372d176,1012
+test-vectors/real/vote-11-323570120-41zHKBs6.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,6a0b92d73bdf678800b0ac599f447048dd495bba80a6d101f5f7bf75e2826955,1012
+test-vectors/real/vote-12-323570120-5KdDS6Dk.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,1315399b6c8c976d9fa995c245158e2d5b54d569ab00a77b2acfbf4c32cbde51,1012
+test-vectors/real/vote-13-323570119-UHu3vqRd.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,673f79940f2b1956f9b99555df3d0b8dcbb88fe05b9076650c9ca9664d03634b,1011
+test-vectors/real/vote-14-323570119-2LwPCFvt.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,9f95ff391cfe333e48ef942ad084f7c2618b241fd037fe9de12d02971a0a62ee,1012
+test-vectors/real/vote-14-323570120-48KDoQeR.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,bbdb911b8a988214f212595a964508ae22ae4b80e2e3533ba7953692d2d11d37,1012
+test-vectors/real/vote-15-323570119-2ZiLedQE.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,9ed7317b19c6c497497c5ffce933d76eba9eab9236ac47b1045710639b858ca9,1012
+test-vectors/real/vote-15-323570120-2JixwPMt.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,b4369973f6f45f476f0fbb9675900237c37acfbf2921f518b74192908bb7c1de,1012
+test-vectors/real/vote-16-323570119-5tSscGay.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,2257218174e641efdcf9714e0450056da232d42394f7adb3c19428b57e68329c,1012
+test-vectors/real/vote-16-323570120-47YbfY5X.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,ea68088b2e5547e1f2c6ddbb065bbfc64ccadd0af3efa1b59d4fcc948074f636,1011
+test-vectors/real/vote-17-323570119-4KEsbrH4.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,61d926553be4720ac89aff1b3acb26e73360e64f988816fb89b4615c201a3c61,1012
+test-vectors/real/vote-17-323570120-39UYdeHb.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,ac38a22058c8fc6b20171edd595adbe6a45bd6eebdae2538469b9d4a03895ba7,1012
+test-vectors/real/vote-18-323570119-hrjPrQ43.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,e53a4548ad5762816a9e2c44a78923661c5a02251129aa4a1ba8888c8ea67132,1011
+test-vectors/real/vote-18-323570120-3Eeb5YeU.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,41e530d730036b91c9d7909467bbb821e433cd3aeefcd9cb681f1248dd18134b,1012
+test-vectors/real/vote-19-323570119-FKq1y78d.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,adfbc1c0339f18754d652d70206016ba4571ed790fcce067174530bdd7c2a358,1011
+test-vectors/real/vote-19-323570120-4eRVzDTv.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,441eaa7419d47826fe8d90b8e0ead6faba3d709c7e8b6424926cb5802f4bd9b3,1012
+test-vectors/real/vote-20-323570119-5RYbZ6P5.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,9b0489be2a7afd6bd58096a7e76ba0da4ef0c8bd5eee64bd3f7a6a4ae4c56d4a,1012
+test-vectors/real/vote-20-323570120-3xrJy3PY.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,1817b6d10b23feddf4cea8fcc03e67c99861bcbc8ec4d5899b34e6efe90f7cb8,1012
+test-vectors/stake-vote-vectors.json,필수 검증 근거,저장된 공개 체인 또는 고정 시험 벡터,c4ab89ddf77345b54a38500e7cbbfa7c2e5a6c75b13252a74f9dfeeb49fa32a1,1807
+모바일1-2-감독관보고.md,필수 기술 문서,프로젝트 기준·인수인계·단계별 개발 보고,0d46d87a2bed8c2a6fb8658ad12f6ff7caf3664e7be9a0baf93f388a722e4926,6972
+모바일1-3-총괄보고.md,필수 기술 문서,프로젝트 기준·인수인계·단계별 개발 보고,6124e8f6aceac72307a6905980967718e23813e772bd6cc3678da008aca72439,5765
+모바일1-개발보고.md,필수 기술 문서,프로젝트 기준·인수인계·단계별 개발 보고,bc61a36276dd1dc319c88d37475ce6d67319670885d9c32d319bc55d88d3ce41,6723
+모바일1-통합개발보고.md,필수 기술 문서,프로젝트 기준·인수인계·단계별 개발 보고,7e3adeef84cce6a7f4d40e09ba6eb9a816385f9b98a2a9f2f47ebf72722ca2d3,4917

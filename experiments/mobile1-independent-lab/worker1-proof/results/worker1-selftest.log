@@ -1,0 +1,1 @@
+WORKER1_SELF_TESTS_PASSED valid=4/4 checkpoint-tamper=4/4 mutated=4/4 missing=4/4 reorg-splice=4/4 restart-batches=8/8

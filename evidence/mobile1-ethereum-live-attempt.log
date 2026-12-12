@@ -1,0 +1,51 @@
+모바일1 공개 Beacon API 실시간 접속 시도
+날짜: 2026-12-09 KST
+전송기: curl; redirect follow 미사용; max-filesize 20971520; connect timeout 5s; total timeout 12s
+
+[1] GET https://lodestar-mainnet.chainsafe.io/eth/v1/beacon/light_client/finality_update
+실행 명령:
+curl --max-time 12 --connect-timeout 5 --max-filesize 20971520 --silent --show-error --dump-header - --output /dev/null 'https://lodestar-mainnet.chainsafe.io/eth/v1/beacon/light_client/finality_update'
+종료 코드: 28
+표준 오류:
+curl: (28) Connection timed out after 5002 milliseconds
+
+[2] GET https://ethereum.publicnode.com/eth/v1/beacon/light_client/finality_update
+실행 명령:
+curl --max-time 12 --connect-timeout 5 --max-filesize 20971520 --silent --show-error --dump-header - --output /dev/null 'https://ethereum.publicnode.com/eth/v1/beacon/light_client/finality_update'
+종료 코드: 0
+헤더 출력:
+HTTP/1.1 200 OK
+date: Wed, 09 Dec 2026 13:18:35 GMT
+
+HTTP/2 404
+date: Wed, 09 Dec 2026 13:18:35 GMT
+content-type: application/json
+content-length: 80
+vary: Origin
+x-pn-authorization: none
+x-envoy-upstream-service-time: 114
+x-pn-region: ash
+x-pn-datacenter: ash1
+server: envoy
+cf-cache-status: DYNAMIC
+strict-transport-security: max-age=31536000; includeSubDomains; preload
+x-content-type-options: nosniff
+cf-ray: a6744bf28a30a295-LAX
+alt-svc: h3=":443"; ma=86400
+응답 body: 해당 진단 명령에서 /dev/null로 버려져 보존하지 못함. 이어서 body 포함 재시도했으나 접속 timeout.
+
+[3] GET https://www.lightclientdata.org/eth/v1/beacon/light_client/finality_update
+실행 명령:
+curl --max-time 12 --connect-timeout 5 --max-filesize 20971520 --silent --show-error --dump-header - --output /dev/null 'https://www.lightclientdata.org/eth/v1/beacon/light_client/finality_update'
+종료 코드: 28
+표준 오류:
+curl: (28) Connection timed out after 5002 milliseconds
+
+[4] GET https://unstable.mainnet.beacon-api.nimbus.team/eth/v1/beacon/light_client/finality_update
+실행 명령:
+curl --max-time 12 --connect-timeout 5 --max-filesize 20971520 --silent --show-error --dump-header - --output /dev/null 'https://unstable.mainnet.beacon-api.nimbus.team/eth/v1/beacon/light_client/finality_update'
+종료 코드: 28
+표준 오류:
+curl: (28) Connection timed out after 5002 milliseconds
+
+판정: 실제 Beacon API 응답 데이터 수신 및 검증 미실시. Lodestar·lightclientdata.org는 연결 timeout, PublicNode는 이 Beacon endpoint에서 HTTP 404 후 재시도 timeout. 위 시도는 API 작동 성공이나 Ethereum finality 검증을 뜻하지 않음.

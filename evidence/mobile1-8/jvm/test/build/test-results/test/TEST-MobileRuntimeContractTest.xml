@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="MobileRuntimeContractTest" tests="31" skipped="0" failures="0" errors="0" timestamp="2026-12-10T10:26:05" hostname="runnervm5g69j" time="0.08">
+  <properties/>
+  <testcase name="pluginMismatchUnavailableAndErrorNeverIssueToken()" classname="MobileRuntimeContractTest" time="0.008"/>
+  <testcase name="sentByteBudgetOverrunFailsClosed()" classname="MobileRuntimeContractTest" time="0.002"/>
+  <testcase name="configuredIndependentGroupsCanSatisfyExplicitSourcePolicy()" classname="MobileRuntimeContractTest" time="0.011"/>
+  <testcase name="verifiedRunRecordCanonicalBytesAreStableBoundedAndDoNotContainRawRoutes()" classname="MobileRuntimeContractTest" time="0.005"/>
+  <testcase name="receivedByteBudgetOverrunFailsClosed()" classname="MobileRuntimeContractTest" time="0.002"/>
+  <testcase name="missingOrDuplicateSourcesRemainUnverified()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="rollbackAndEqualPositionConflictingRootAreRejected()" classname="MobileRuntimeContractTest" time="0.002"/>
+  <testcase name="guardedControlStopsAtBatteryTemperatureLimit()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="incomparableCheckpointOrderIsUnavailable()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="wrongNetworkCurrentCheckpointIsMismatchBeforeTransport()" classname="MobileRuntimeContractTest" time="0.0"/>
+  <testcase name="currentCheckpointBeforeTrustAnchorIsRejectedBeforeTransport()" classname="MobileRuntimeContractTest" time="0.0"/>
+  <testcase name="validEvidenceReturnsVerifiedAndEngineIssuedAdvanceToken()" classname="MobileRuntimeContractTest" time="0.002"/>
+  <testcase name="stagedWorkflowUsesBoundedGatewayAndRequiresBothEvidenceSources()" classname="MobileRuntimeContractTest" time="0.005"/>
+  <testcase name="responseLedgerMustMatchTransportAccounting()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="userDeclaredOperatorNamesDoNotSatisfyConfiguredRegistryQuorum()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="duplicateRequestsToOneSourceCountAsOneSuccessfulSource()" classname="MobileRuntimeContractTest" time="0.002"/>
+  <testcase name="unknownSourceAssuranceIsConditionalOnExplicitPluginPolicy()" classname="MobileRuntimeContractTest" time="0.002"/>
+  <testcase name="checkpointUpdateHasPrivatePrimaryConstructorAndSyntheticBridgeOnly()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="sourcePolicyRequiresMinimumSuccessfulDistinctSources()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="pluginNetworkMismatchIsRejectedBeforeTransport()" classname="MobileRuntimeContractTest" time="0.0"/>
+  <testcase name="requestBudgetExceededStopsBeforeAnyNetworkCall()" classname="MobileRuntimeContractTest" time="0.0"/>
+  <testcase name="guardedControlAllowsSafeUnpluggedSample()" classname="MobileRuntimeContractTest" time="0.0"/>
+  <testcase name="guardedControlStopsForLowBattery()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="thermalLimitAfterProofAssessmentPreventsVerifiedRecord()" classname="MobileRuntimeContractTest" time="0.004"/>
+  <testcase name="emptyRequestPlanIsUnverifiedAndDoesNotReachTransport()" classname="MobileRuntimeContractTest" time="0.0"/>
+  <testcase name="attemptBudgetExceededFailsClosed()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="verifiedWithoutCandidateOrDigestFailsClosed()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="verifiedRunRecordHasPrivatePrimaryConstructorAndSyntheticBridgeOnly()" classname="MobileRuntimeContractTest" time="0.0"/>
+  <testcase name="equalPositionSameBlockIsVerifiedButDoesNotIssueAdvanceToken()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="deadlineCancellationReturnsUnavailableWithoutToken()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <testcase name="mismatchedTransportChainCannotBeVerified()" classname="MobileRuntimeContractTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

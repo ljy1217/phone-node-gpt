@@ -1,0 +1,15 @@
+# Worker 4 Android execution probe (API 26+)
+
+`src/main/.../AndroidSchedulerProbe.kt` is the real WorkManager counterpart to the JVM defer model. It enqueues the same set of Bitcoin proof checks for each of four policies: one job per due check (`per-profile-periodic` baseline), fixed-window batching, greedy deadline batching, and bounded deadline batching. A batch worker executes the Bitcoin mainnet proof verifier once for every assigned job; it never lowers the check count to make a strategy appear cheaper.
+
+## Host integration
+
+The source is intentionally isolated from the JVM module. Integrate it in a disposable Android test host with `minSdk 26`, AndroidX WorkManager 2.x, and the lab `api` + `worker1-proof` artifacts on the compile classpath. Copy the preserved Bitcoin mainnet fixture and `index.json` into app-private storage and pass that directory as `fixtureRoot`. Invoke `AndroidSchedulerProbe.enqueue(...)` once for each strategy, using the same dimensions and freshness bound. Retain the returned WorkRequest UUIDs and observe `WorkManager.getWorkInfoByIdLiveData(id)` (or `getWorkInfoByIdFlow(id)`) until all work reaches a terminal state; persist each `WorkInfo.outputData` row before starting the next policy run.
+
+The output records actual WorkManager worker invocations, verification count and outcome, proof-operation count, due-to-finish latency, process CPU milliseconds, sampled process PSS delta, UID traffic counter deltas, WorkManager retry attempt, and the battery charge-counter readings when the device exposes them. A negative traffic or charge counter means the Android API did not provide a usable value. Use airplane mode and local fixture files for the proof-only scheduler comparison; any nonzero UID traffic may be background app traffic and is not attributed to the verifier automatically.
+
+## Measurement limits
+
+This source has not been compiled or run in this environment: no Android SDK, Android runtime, WorkManager dependencies, or physical Android phone are available. It is an integration experiment harness, not evidence of Android execution. `WorkInfo` reports app-level worker executions, not kernel wake locks or physical wakeups. `TrafficStats` is UID-wide. PSS is sampled around one worker and is not allocation count. The charge counter is device-dependent, coarse, and cannot isolate this short workload's battery cost. A device run must add a foreground external observer for actual wakeup counters (where OEM permits), battery level/charge counter, temperature, screen state, and test duration; then repeat randomized policy order and enough runs to exceed sensor resolution. No battery saving or wakeup reduction is claimed here.
+
+The scheduled timestamp is relative to the start of each policy run. Compare actual completion delay against each check's due time and freshness bound; a candidate that violates freshness fails regardless of resource readings. WorkManager can defer all jobs under OS policy, so actual execution time must come from `WorkInfo`/the worker's monotonic clock, never the requested initial delay.

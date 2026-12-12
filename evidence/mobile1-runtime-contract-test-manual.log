@@ -1,0 +1,9 @@
+Mobile1 core runtime contract manual test log
+Kotlin compiler: Kotlin 2.0.21 compiler-embeddable via local Maven cache.
+JUnit Platform: 1.10.1 + Jupiter 5.10.1.
+Sources: core Protocol.kt, core MobileRuntime.kt, and all root test/src/test/kotlin sources including MobileRuntimeContractTest.
+Result: included in the combined 101-test full JVM suite; all tests passed.
+
+Added safety cases cover low battery, battery temperature threshold, safe unplugged operation, a temperature rise after proof assessment, and staged evidence requests through the bounded runtime gateway. The tests check that no VERIFIED record or checkpoint token is issued when guarded checks fail.
+
+This validates JVM runtime contracts only. It does not compile the Android application, create an APK, run a real phone, validate a full Ethereum bootstrap flow or establish battery performance.
