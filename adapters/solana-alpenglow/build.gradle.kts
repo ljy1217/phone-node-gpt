@@ -9,7 +9,7 @@ dependencies {
     // Pure Java bytecode; no JNI/native library is required.
     implementation("org.bouncycastle:bcprov-jdk18on:1.85")
     testImplementation(kotlin("test"))
-    testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
 }
 
 tasks.test { useJUnitPlatform() }
