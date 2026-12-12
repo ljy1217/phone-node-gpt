@@ -8,7 +8,8 @@ internal class ProfileConfirmationCoordinator(
     private val activity: Activity,
     private val cancelCurrentRun: () -> Unit,
     private val showMessage: (String) -> Unit,
-    private val refreshStatus: () -> Unit
+    private val refreshStatus: () -> Unit,
+    private val startAfterProfileSaved: () -> Unit
 ) {
     fun confirmBitcoin(profile: MobileNodeProfile) {
         val checkpoint = profile.anchor.checkpoint
@@ -65,6 +66,7 @@ internal class ProfileConfirmationCoordinator(
                 runCatching { cancelCurrentRun() }
                 showMessage("프로필 저장됨. 플러그인 지원 여부를 확인합니다.")
                 refreshStatus()
+                if (profile.chain == solana.alpenglow.SolanaMobilePlugin.CHAIN) enableAutomaticVerification()
             }.onFailure { showMessage(it.message ?: "프로필 저장 실패") } }
             .show()
     }
@@ -88,7 +90,14 @@ internal class ProfileConfirmationCoordinator(
             }.onSuccess {
                 showMessage(successMessage)
                 refreshStatus()
+                if (profile.chain == solana.alpenglow.SolanaMobilePlugin.CHAIN) enableAutomaticVerification()
             }.onFailure { showMessage(it.message ?: failureMessage) } }
             .show()
+    }
+
+    private fun enableAutomaticVerification() {
+        activity.getSharedPreferences("node_status_v1", Activity.MODE_PRIVATE)
+            .edit().putBoolean("autoNodeEnabled", true).apply()
+        startAfterProfileSaved()
     }
 }

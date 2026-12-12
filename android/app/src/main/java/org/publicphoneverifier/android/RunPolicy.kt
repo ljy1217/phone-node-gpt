@@ -6,10 +6,11 @@ internal object RunPolicy {
     const val POLL_MS = 10 * 1000L
     const val MAX_TEMP_C = 40
 
-    /** Charging is intentionally not a precondition; unknown/low battery and network are. */
-    fun mayRun(wifi: Boolean, unmetered: Boolean, batteryLow: Boolean) = wifi && unmetered && !batteryLow
+    /** Runs only on charging power over Wi-Fi that Android marks unmetered. */
+    fun mayRun(charging: Boolean, wifi: Boolean, unmetered: Boolean, batteryLow: Boolean) =
+        charging && wifi && unmetered && !batteryLow
 
-    /** A missing temperature reading fails closed; charger removal alone never stops a safe run. */
+    /** A missing temperature reading fails closed. Charging is checked independently at each run gate. */
     fun mustStop(temperatureTenthsC: Int?) = temperatureTenthsC == null || temperatureTenthsC >= MAX_TEMP_C * 10
 
     fun timeLimitReached(startElapsedMs: Long, nowElapsedMs: Long) = nowElapsedMs - startElapsedMs >= MAX_RUN_MS

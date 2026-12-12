@@ -16,7 +16,8 @@ import org.robolectric.RobolectricTestRunner
 class StatusActivitySchedulingTest {
     @Test fun meteredNetworkIsNotReportedAsReadyForTheUnmeteredProfileScheduler() {
         assertFalse(MobileRuntimeReadiness(connected = true, batteryNotLow = true, unmetered = false).ready)
-        assertTrue(MobileRuntimeReadiness(connected = true, batteryNotLow = true, unmetered = true).ready)
+        assertFalse(MobileRuntimeReadiness(connected = true, batteryNotLow = true, unmetered = true).ready)
+        assertTrue(MobileRuntimeReadiness(connected = true, batteryNotLow = true, unmetered = true, charging = true).ready)
     }
 
     @Test fun cancellationWaitsForOlderGenerationWorkInTheSameUniqueChain() {

@@ -87,7 +87,7 @@ class NodeStartFlowTest {
             try {
                 val activity = controller.get()
                 var message: String? = null
-                val coordinator = ProfileConfirmationCoordinator(activity, {}, { message = it }, {})
+                val coordinator = ProfileConfirmationCoordinator(activity, {}, { message = it }, {}, {})
                 coordinator.confirmImported(profile())
                 assertNull("opening the confirmation must not save the profile", store.selected())
                 ShadowAlertDialog.getLatestAlertDialog()
@@ -338,19 +338,19 @@ class NodeStartFlowTest {
     }
 
     @Test fun guardedRunStopsWhenBatteryIsLow() {
-        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(false, 250) }
+        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(false, 250, charging = true) }
         try { control.checkActive(); fail("low battery must stop verification") }
         catch (e: core.RunLimitException) { assertEquals("BATTERY_LOW", e.reason) }
     }
 
     @Test fun guardedRunStopsAtBatteryTemperatureLimit() {
-        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(true, 400) }
+        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(true, 400, charging = true) }
         try { control.checkActive(); fail("thermal limit must stop verification") }
         catch (e: core.RunLimitException) { assertEquals("BATTERY_TEMPERATURE_LIMIT", e.reason) }
     }
 
     @Test fun guardedRunAllowsUnpluggedNormalBatteryAndTemperature() {
-        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(true, 399) }
+        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(true, 399, charging = true) }
         control.checkActive()
         control.reserveRequest()
         assertEquals(1, control.usage().requests)
@@ -644,7 +644,7 @@ class NodeStartFlowTest {
     )
 
     private fun profileId() = NodeProfileStore.profileId(chain)
-    private fun ready() = MobileRuntimeReadiness(true, true)
+    private fun ready() = MobileRuntimeReadiness(true, true, charging = true)
 
     private inline fun withStore(block: (NodeProfileStore) -> Unit) {
         val context: Context = RuntimeEnvironment.getApplication()

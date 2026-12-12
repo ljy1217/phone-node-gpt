@@ -48,11 +48,11 @@ internal fun maySettleCancellation(
 /** One native settings/status screen; it exposes no signing control or WebView. */
 class StatusActivity : Activity() {
     private val profileConfirmation by lazy {
-        ProfileConfirmationCoordinator(this, ::cancelMobileWork, ::toast, ::refresh)
+        ProfileConfirmationCoordinator(this, ::cancelMobileWork, ::toast, ::refresh, ::startAfterProfileConfirmation)
     }
     companion object {
         private const val MOBILE_WORK_NAME = SelectedNodeWork.UNIQUE_NAME
-        private const val TELEMETRY_REFRESH_MILLIS = 1_000L
+        private const val TELEMETRY_REFRESH_MILLIS = 60_000L
         private const val RUN_MEASUREMENT_REFRESH_MILLIS = MeasurementJournal.SAMPLE_INTERVAL_MS
         private val cancellationConfirmationExecutor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "mobile1-cancel-confirmation").apply { isDaemon = true }
@@ -102,8 +102,6 @@ class StatusActivity : Activity() {
     }
     private val liveObservationMonitor = LiveChainHeadMonitor()
     private val liveObservationInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
-    @Volatile private var liveDashboardActive = false
-    private val liveRefreshRunnable = Runnable { refreshLiveChainObservations() }
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var runTelemetry: TextView
     private val telemetryRunnable = object : Runnable {
@@ -211,11 +209,8 @@ class StatusActivity : Activity() {
             background = roundedSurface(Color.WHITE, 16)
             setOnClickListener {
                 advanced.visibility = if (advanced.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-                liveDashboardActive = advanced.visibility == View.VISIBLE
-                mainHandler.removeCallbacks(liveRefreshRunnable)
-                if (liveDashboardActive) {
+                if (advanced.visibility == View.VISIBLE) {
                     scroll.post { scroll.smoothScrollTo(0, advanced.top) }
-                    refreshLiveChainObservations()
                 }
             }
         }, LinearLayout.LayoutParams(dp(52), dp(48)))
@@ -365,6 +360,7 @@ class StatusActivity : Activity() {
             setOnClickListener { startMobileNode() }
         }
         startNodeButton.minHeight = dp(58)
+        startNodeButton.visibility = View.GONE
         content.addView(startNodeButton, lp())
         stopNodeButton = Button(this).apply {
             text = "검증 중지"
@@ -395,8 +391,6 @@ class StatusActivity : Activity() {
             background = roundedSurface(Color.WHITE, 16)
             setOnClickListener {
                 advancedPanel.visibility = View.VISIBLE
-                liveDashboardActive = true
-                mainHandler.removeCallbacks(liveRefreshRunnable)
                 scroll.post {
                     scroll.smoothScrollTo(0, maxOf(0, advancedPanel.top + choices.top - dp(64)))
                 }
@@ -410,8 +404,6 @@ class StatusActivity : Activity() {
             background = roundedSurface(Color.WHITE, 16)
             setOnClickListener {
                 advancedPanel.visibility = View.VISIBLE
-                liveDashboardActive = false
-                mainHandler.removeCallbacks(liveRefreshRunnable)
                 solanaRadio.isChecked = true
                 scroll.post {
                     scroll.smoothScrollTo(0, maxOf(0, advancedPanel.top + solanaPanel.top - dp(64)))
@@ -539,8 +531,6 @@ class StatusActivity : Activity() {
         mainHandler.post(telemetryRunnable)
         mainHandler.removeCallbacks(runMeasurementRunnable)
         mainHandler.post(runMeasurementRunnable)
-        liveDashboardActive = ::advancedPanel.isInitialized && advancedPanel.visibility == View.VISIBLE
-        if (liveDashboardActive) refreshLiveChainObservations()
         if (::status.isInitialized) {
             if (VerificationRunState.snapshot(getSharedPreferences("node_status_v1", MODE_PRIVATE)).cancelState == "CANCEL_REQUESTED") {
                 // Retry reconciliation after Activity/process recreation. The
@@ -549,12 +539,11 @@ class StatusActivity : Activity() {
                 cancelMobileWork()
             }
             refresh()
+            ensureAutoVerification()
         }
     }
 
     override fun onPause() {
-        liveDashboardActive = false
-        mainHandler.removeCallbacks(liveRefreshRunnable)
         mainHandler.removeCallbacks(telemetryRunnable)
         mainHandler.removeCallbacks(runMeasurementRunnable)
         super.onPause()
@@ -565,7 +554,6 @@ class StatusActivity : Activity() {
         refreshSequence++
         screenExecutor.shutdown()
         liveObservationExecutor.shutdownNow()
-        mainHandler.removeCallbacks(liveRefreshRunnable)
         mainHandler.removeCallbacks(runMeasurementRunnable)
         observedWork?.removeObserver(workObserver)
         observedWork = null
@@ -576,14 +564,10 @@ class StatusActivity : Activity() {
         if (!::liveChainStatus.isInitialized || isFinishing || isDestroyed ||
             !liveObservationInFlight.compareAndSet(false, true)) return
         val readiness = runCatching { RunReadiness.current(applicationContext) }.getOrNull()
-        if (readiness == null || !RunPolicy.mayRun(readiness.wifi, readiness.unmetered, !readiness.batteryNotLow)) {
+        if (readiness == null || !RunPolicy.mayRun(readiness.charging, readiness.wifi, readiness.unmetered, !readiness.batteryNotLow)) {
             liveObservationInFlight.set(false)
             liveRefreshButton.isEnabled = true
-            liveChainStatus.text = "관측 대기 · 비종량 Wi-Fi와 배터리 15% 초과 조건이 필요합니다.\n조건이 맞으면 세 체인을 다시 조회합니다."
-            if (liveDashboardActive) {
-                mainHandler.removeCallbacks(liveRefreshRunnable)
-                mainHandler.postDelayed(liveRefreshRunnable, 30_000L)
-            }
+            liveChainStatus.text = "관측 대기 · 수동 조회에는 충전, 비종량 Wi-Fi, 배터리 15% 초과가 필요합니다."
             return
         }
         liveRefreshButton.isEnabled = false
@@ -607,10 +591,6 @@ class StatusActivity : Activity() {
                     }
                     liveChainStatus.text = "조회 시각: ${SimpleDateFormat("HH:mm:ss", Locale.KOREA).format(Date())} · 공개 출처 관측이며 증명 검증과 구분됩니다."
                     liveRefreshButton.isEnabled = true
-                    if (liveDashboardActive) {
-                        mainHandler.removeCallbacks(liveRefreshRunnable)
-                        mainHandler.postDelayed(liveRefreshRunnable, 30_000L)
-                    }
                 }
             }
         }
@@ -809,8 +789,54 @@ class StatusActivity : Activity() {
     }
 
     private fun stopMobileNode() {
+        getSharedPreferences("node_status_v1", MODE_PRIVATE).edit().putBoolean("autoNodeEnabled", false).apply()
         cancelMobileWork()
         refresh()
+    }
+
+    private fun ensureAutoVerification() {
+        val prefs = getSharedPreferences("node_status_v1", MODE_PRIVATE)
+        if (!prefs.getBoolean("autoNodeEnabled", false) || startPending) return
+        if (uniqueWorkChainHasActiveItems(workInfos.map { it.state })) return
+        screenExecutor.execute {
+            val shouldStart = runCatching {
+                val selected = NodeProfileStore(applicationContext).selected()
+                selected != null && selected.trustConfirmed &&
+                    !uniqueWorkChainHasActiveItems(WorkManager.getInstance(applicationContext)
+                        .getWorkInfosForUniqueWork(MOBILE_WORK_NAME).get(5, TimeUnit.SECONDS).orEmpty().map { it.state })
+            }.getOrDefault(false)
+            mainHandler.post {
+                if (!isFinishing && !isDestroyed && shouldStart &&
+                    prefs.getBoolean("autoNodeEnabled", false) && !startPending) startMobileNode()
+            }
+        }
+    }
+
+    private fun startAfterProfileConfirmation() {
+        screenExecutor.execute {
+            val manager = runCatching { WorkManager.getInstance(applicationContext) }.getOrNull()
+            val deadline = android.os.SystemClock.elapsedRealtime() + TimeUnit.SECONDS.toMillis(30)
+            var oldWorkFinished = manager == null
+            while (manager != null && android.os.SystemClock.elapsedRealtime() < deadline) {
+                val active = runCatching {
+                    uniqueWorkChainHasActiveItems(
+                        manager.getWorkInfosForUniqueWork(MOBILE_WORK_NAME).get(5, TimeUnit.SECONDS)
+                            .orEmpty().map { it.state }
+                    )
+                }.getOrDefault(true)
+                if (!active) { oldWorkFinished = true; break }
+                try { Thread.sleep(250L) } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
+            mainHandler.post {
+                if (isFinishing || isDestroyed || !getSharedPreferences("node_status_v1", MODE_PRIVATE)
+                        .getBoolean("autoNodeEnabled", false)) return@post
+                if (oldWorkFinished) startMobileNode()
+                else toast("기존 작업 종료를 확인 중입니다. 화면에 돌아오면 자동으로 다시 확인합니다.")
+            }
+        }
     }
 
     private fun shareMeasurements() {

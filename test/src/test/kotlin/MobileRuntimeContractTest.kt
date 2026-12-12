@@ -61,24 +61,31 @@ class MobileRuntimeContractTest {
     }
 
     @Test fun guardedControlStopsForLowBattery() {
-        val control = GuardedRunControl(BoundedRunControl(budget())) { RunSafetySample(false, 250) }
+        val control = GuardedRunControl(BoundedRunControl(budget())) { RunSafetySample(false, 250, charging = true) }
         val error = runCatching { control.checkActive() }.exceptionOrNull()
         assertTrue(error is RunLimitException)
         assertEquals("BATTERY_LOW", (error as RunLimitException).reason)
     }
 
     @Test fun guardedControlStopsAtBatteryTemperatureLimit() {
-        val control = GuardedRunControl(BoundedRunControl(budget())) { RunSafetySample(true, 400) }
+        val control = GuardedRunControl(BoundedRunControl(budget())) { RunSafetySample(true, 400, charging = true) }
         val error = runCatching { control.checkActive() }.exceptionOrNull()
         assertTrue(error is RunLimitException)
         assertEquals("BATTERY_TEMPERATURE_LIMIT", (error as RunLimitException).reason)
     }
 
-    @Test fun guardedControlAllowsSafeUnpluggedSample() {
-        val control = GuardedRunControl(BoundedRunControl(budget())) { RunSafetySample(true, 399) }
+    @Test fun guardedControlAllowsSafeChargingSample() {
+        val control = GuardedRunControl(BoundedRunControl(budget())) { RunSafetySample(true, 399, charging = true) }
         control.checkActive()
         control.reserveRequest()
         assertEquals(1, control.usage().requests)
+    }
+
+    @Test fun guardedControlStopsWhenChargerIsRemoved() {
+        val control = GuardedRunControl(BoundedRunControl(budget())) { RunSafetySample(true, 250, charging = false) }
+        val error = runCatching { control.checkActive() }.exceptionOrNull()
+        assertTrue(error is RunLimitException)
+        assertEquals("CHARGER_DISCONNECTED", (error as RunLimitException).reason)
     }
 
     @Test fun stagedWorkflowUsesBoundedGatewayAndRequiresBothEvidenceSources() {
@@ -111,7 +118,7 @@ class MobileRuntimeContractTest {
             PluginAssessment(ResultStatus.VERIFIED, nextPoint, "proof-digest")
         })
         val controlFactory: (RunBudget) -> RunControl = { budget ->
-            GuardedRunControl(BoundedRunControl(budget)) { RunSafetySample(true, temperature) }
+            GuardedRunControl(BoundedRunControl(budget)) { RunSafetySample(true, temperature, charging = true) }
         }
         val result = MobileVerifier(mapOf(chain to plugin), FixtureTransport(body = byteArrayOf(1)), controlFactory)
             .verify(MobileVerificationRequest(anchor, currentPoint, sources, budget()))

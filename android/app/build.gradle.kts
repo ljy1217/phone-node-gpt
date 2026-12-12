@@ -1,5 +1,4 @@
 import org.gradle.api.tasks.testing.Test
-import org.gradle.api.tasks.Copy
 
 plugins {
     id("com.android.application")
@@ -56,18 +55,4 @@ dependencies {
 }
 
 kotlin { jvmToolchain(17) }
-
-// `test-vectors/` at repository root is the sole fixture source. Generate
-// the app's `assets/fixtures/` tree at build time because the live app imports
-// these same vectors into its private test-lab storage.
-val authoritativeVectors = rootProject.projectDir.parentFile.resolve("test-vectors")
-val generatedFixtureAssets = layout.buildDirectory.dir("generated/fixture-assets").get().asFile
-val copyAuthoritativeFixtures by tasks.registering(Copy::class) {
-    from(authoritativeVectors)
-    into(generatedFixtureAssets.resolve("fixtures"))
-}
-android.sourceSets.getByName("main").assets.srcDir(generatedFixtureAssets)
-tasks.named("preBuild").configure {
-    dependsOn(copyAuthoritativeFixtures)
-}
 

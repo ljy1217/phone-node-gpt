@@ -124,9 +124,9 @@ class AndroidModuleTest {
         assertEquals(900L, meta.receivedBytes)
     }
 
-    @Test fun bitcoinIsTheDefaultAndChainChoicePersists() {
+    @Test fun solanaIsTheDefaultAndChainChoicePersists() {
         val context: Context = RuntimeEnvironment.getApplication()
-        assertEquals(ChainChoice.BITCOIN, NodePreferences.chain(context))
+        assertEquals(ChainChoice.SOLANA_COMPAT, NodePreferences.chain(context))
         NodePreferences.saveChain(context, ChainChoice.SOLANA_COMPAT)
         assertEquals(ChainChoice.SOLANA_COMPAT, NodePreferences.chain(context))
         NodePreferences.saveChain(context, ChainChoice.BITCOIN)

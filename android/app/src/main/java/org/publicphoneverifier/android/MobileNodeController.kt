@@ -23,14 +23,16 @@ internal data class MobileNodeStatus(val state: MobileNodeState, val reason: Str
 internal data class MobileRuntimeReadiness(
     val connected: Boolean,
     val batteryNotLow: Boolean,
-    val unmetered: Boolean = connected
+    val unmetered: Boolean = connected,
+    val charging: Boolean = false
 ) {
-    val ready: Boolean get() = connected && unmetered && batteryNotLow
+    val ready: Boolean get() = connected && unmetered && batteryNotLow && charging
 }
 
 internal object MobileRuntimeReadinessProbe {
     fun current(context: Context): MobileRuntimeReadiness {
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val charging = BatteryPowerState.isCharging(battery)
         val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
         val percent = if (level >= 0 && scale > 0) level * 100 / scale else 0
@@ -38,7 +40,7 @@ internal object MobileRuntimeReadinessProbe {
         val capabilities = manager.getNetworkCapabilities(manager.activeNetwork)
         val connected = capabilities != null
         val unmetered = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
-        return MobileRuntimeReadiness(connected, percent > 15, unmetered)
+        return MobileRuntimeReadiness(connected, percent > 15, unmetered, charging)
     }
 }
 
@@ -64,11 +66,12 @@ internal class MobileProviderRegistry(
 
 internal fun androidResourceSample(context: Context): RunSafetySample {
     val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val charging = BatteryPowerState.isCharging(intent)
     val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
     val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
     val percent = if (level >= 0 && scale > 0) level * 100 / scale else 0
     val temperature = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
-    return RunSafetySample(percent > 15, temperature)
+    return RunSafetySample(percent > 15, temperature, charging)
 }
 
 /** Global binding for Android's WorkManager worker. Never fabricates a provider or trust anchor. */
@@ -137,6 +140,7 @@ internal class MobileNodeController(
     private fun deferredReason(readiness: MobileRuntimeReadiness): String = when {
         !readiness.connected -> "OS_DEFERRED_WAITING_FOR_NETWORK"
         !readiness.unmetered -> "OS_DEFERRED_WAITING_FOR_UNMETERED_NETWORK"
+        !readiness.charging -> "OS_DEFERRED_WAITING_FOR_CHARGER"
         !readiness.batteryNotLow -> "OS_DEFERRED_WAITING_FOR_BATTERY_NOT_LOW"
         else -> "OS_DEFERRED"
     }
