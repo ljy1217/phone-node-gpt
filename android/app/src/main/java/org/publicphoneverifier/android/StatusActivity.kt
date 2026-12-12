@@ -101,6 +101,8 @@ class StatusActivity : Activity() {
     private val appUpdateManager: AppUpdateManager by lazy { AppUpdateManagerFactory.create(this) }
     private var updatePromptedThisSession = false
     private var playUpdateDownloaded = false
+    private var updateInstallDialogShown = false
+    private var updateInstallPromptDismissedThisSession = false
     private val updateStateListener = InstallStateUpdatedListener { state ->
         if (::appUpdateStatus.isInitialized) {
             mainHandler.post {
@@ -111,6 +113,7 @@ class StatusActivity : Activity() {
                         playUpdateDownloaded = true
                         appUpdateStatus.text = "업데이트 다운로드 완료 · 설치를 진행할 수 있습니다"
                         if (::appUpdateButton.isInitialized) appUpdateButton.text = "업데이트 설치"
+                        maybePromptPlayUpdateInstall()
                     }
                     InstallStatus.INSTALLING -> appUpdateStatus.text = "업데이트를 설치하고 있습니다"
                     InstallStatus.FAILED -> {
@@ -628,6 +631,11 @@ class StatusActivity : Activity() {
         super.onPause()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && playUpdateDownloaded) mainHandler.post { maybePromptPlayUpdateInstall() }
+    }
+
     override fun onDestroy() {
         documentExecutor.shutdownNow()
         refreshSequence++
@@ -952,6 +960,7 @@ class StatusActivity : Activity() {
                         playUpdateDownloaded = true
                         appUpdateStatus.text = "업데이트 다운로드 완료 · 설치를 진행할 수 있습니다"
                         appUpdateButton.text = "업데이트 설치"
+                        maybePromptPlayUpdateInstall()
                     }
                     info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE -> {
                         playUpdateDownloaded = false
@@ -995,6 +1004,28 @@ class StatusActivity : Activity() {
                 appUpdateStatus.text = "Play 설치본에서 업데이트를 확인할 수 있습니다"
                 if (manual) toast("Google Play 설치 상태를 확인해 주세요 · ${error.message ?: "확인 실패"}")
             }
+    }
+
+    private fun maybePromptPlayUpdateInstall() {
+        if (!playUpdateDownloaded || updateInstallDialogShown ||
+            updateInstallPromptDismissedThisSession || isFinishing || isDestroyed || !hasWindowFocus()) return
+        updateInstallDialogShown = true
+        AlertDialog.Builder(this)
+            .setTitle("업데이트 다운로드 완료")
+            .setMessage("새 버전을 설치하려면 앱을 다시 시작해야 합니다. 지금 설치할까요?")
+            .setPositiveButton("지금 설치") { _, _ ->
+                updateInstallDialogShown = false
+                completePlayUpdate()
+            }
+            .setNegativeButton("나중에") { _, _ ->
+                updateInstallDialogShown = false
+                updateInstallPromptDismissedThisSession = true
+            }
+            .setOnCancelListener {
+                updateInstallDialogShown = false
+                updateInstallPromptDismissedThisSession = true
+            }
+            .show()
     }
 
     private fun completePlayUpdate() {
