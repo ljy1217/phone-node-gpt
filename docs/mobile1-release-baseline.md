@@ -23,6 +23,6 @@ The first Play-signed installation may not update the old debug-signed APK in pl
 
 ## Current status
 
-The source branch contains the Play in-app update flow and a signed-AAB build workflow. Android API 36 compilation/unit checks, JVM tests, CodeQL, and secret scanning passed before the final CI cleanup. CI compiles the debug APK for testing but does not publish it as a download artifact.
+The source branch contains the Play in-app update flow and a signed-AAB build workflow. Android API 36 compilation/unit checks, JVM tests, CodeQL, and secret scanning all passed after the final CI cleanup. CI compiles the debug APK for testing but does not publish it as a download artifact.
 
 The signed AAB is not ready until these private signing secrets are configured: `PLAY_UPLOAD_KEYSTORE_BASE64`, `PLAY_UPLOAD_STORE_PASSWORD`, `PLAY_UPLOAD_KEY_ALIAS`, and `PLAY_UPLOAD_KEY_PASSWORD`. Then build the AAB, upload it to Play Console with Play App Signing enabled, and release it to the internal testing track. Install from that Play test link before checking the in-app update flow.
