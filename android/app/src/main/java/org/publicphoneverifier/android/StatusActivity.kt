@@ -109,6 +109,7 @@ class StatusActivity : Activity() {
     private lateinit var historyText: TextView
     private lateinit var rootLayout: LinearLayout
     private val navigationButtons = linkedMapOf<String, TextView>()
+    private var showDashboardTab: (String) -> Unit = {}
     private val telemetryRunnable = object : Runnable {
         override fun run() {
             if (!::deviceTelemetry.isInitialized || isFinishing || isDestroyed) return
@@ -216,7 +217,6 @@ class StatusActivity : Activity() {
         rootLayout.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         val advanced = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; tag = "settings" }
         advancedPanel = advanced
-        var showTab: (String) -> Unit = {}
         var openSolanaProfileSettings: () -> Unit = {}
         val brandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -245,7 +245,7 @@ class StatusActivity : Activity() {
             setTextColor(Color.rgb(83, 49, 135))
             background = roundedSurface(Color.WHITE, 16)
             setOnClickListener {
-                showTab("설정")
+                showDashboardTab("설정")
             }
         }, LinearLayout.LayoutParams(dp(52), dp(48)))
         content.addView(brandRow, lp())
@@ -367,7 +367,7 @@ class StatusActivity : Activity() {
             background = roundedSurface(Color.WHITE, 18)
             isClickable = true
             isFocusable = true
-            setOnClickListener { showTab("참가자") }
+            setOnClickListener { showDashboardTab("참가자") }
         }
         content.addView(participantSummary, lp())
         homeRunSummary = TextView(this).apply {
@@ -568,7 +568,7 @@ class StatusActivity : Activity() {
             NodePreferences.saveChain(this, ChainChoice.SOLANA_COMPAT)
             updateChainPanel(ChainChoice.SOLANA_COMPAT)
             solanaRadio.isChecked = true
-            showTab("설정")
+                showDashboardTab("설정")
             scroll.post { scroll.smoothScrollTo(0, maxOf(0, solanaPanel.top - dp(20))) }
         }
 
@@ -611,9 +611,9 @@ class StatusActivity : Activity() {
         val settingsPage = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         pageViews.forEach { view ->
             content.removeView(view)
-            when (view.tag as? String) {
-                "기록" -> recordsPage.addView(view, lp())
-                "설정" -> settingsPage.addView(view, lp())
+            when {
+                view === advanced -> settingsPage.addView(view, lp())
+                view === runTelemetry || view === status || view === historyText || view.tag == "기록" -> recordsPage.addView(view, lp())
                 else -> homePage.addView(view, lp())
             }
         }
@@ -651,7 +651,7 @@ class StatusActivity : Activity() {
             }
             scroll.scrollTo(0, 0)
         }
-        showTab = ::selectTab
+        showDashboardTab = ::selectTab
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER
@@ -666,7 +666,7 @@ class StatusActivity : Activity() {
                 setPadding(dp(3), dp(5), dp(3), dp(5))
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { selectTab(label) }
+                setOnClickListener { showDashboardTab(label) }
             }
             navigationButtons[label] = button
             nav.addView(button, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
