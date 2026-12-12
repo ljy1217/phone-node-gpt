@@ -2,7 +2,7 @@ plugins { kotlin("jvm") }
 kotlin { jvmToolchain(17) }
 dependencies {
     implementation(project(":core"))
-    implementation("org.bouncycastle:bcprov-jdk18on:1.85")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     implementation("com.google.code.gson:gson:2.11.0")
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")

@@ -7,7 +7,7 @@ dependencies {
     implementation("com.google.code.gson:gson:2.11.0")
     // Same Bouncy Castle BLS implementation used by the existing sync-committee adapter.
     // Pure Java bytecode; no JNI/native library is required.
-    implementation("org.bouncycastle:bcprov-jdk18on:1.85")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
 }
