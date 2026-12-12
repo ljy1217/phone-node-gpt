@@ -65,7 +65,7 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" --install 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+          "$SDKMANAGER" --install 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
       - uses: github/codeql-action/init@v4
         with:
           languages: java-kotlin
@@ -96,7 +96,7 @@ jobs:
             echo "JVM regression iteration ${run}/3"
             ./gradlew --no-daemon test
           done
-      - name: Run Android unit suite and assemble APK
+      - name: Run Android unit suite and compile check
         run: |
           chmod +x ./android/gradlew
           ./android/gradlew --no-daemon -p android :app:testDebugUnitTest :app:assembleDebug

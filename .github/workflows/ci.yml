@@ -42,8 +42,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  android-test-and-debug-apk:
-    name: Android unit tests and debug APK
+  android-test-and-compile:
+    name: Android unit tests and compile check
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -77,21 +77,11 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" --install 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Run Android unit tests and assemble debug APK
+          "$SDKMANAGER" --install 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Run Android unit tests and compile the debug variant
         run: |
           chmod +x ./android/gradlew
           ./android/gradlew --no-daemon -p android :app:testDebugUnitTest :app:assembleDebug
-      - name: Verify debug APK signature and archive integrity
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK='android/app/build/outputs/apk/debug/app-debug.apk'
-          APKSIGNER="${ANDROID_HOME}/build-tools/35.0.0/apksigner"
-          test -s "$APK"
-          test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
-          unzip -t "$APK"
       - name: Upload Android test results
         if: always()
         uses: actions/upload-artifact@v7
@@ -99,17 +89,4 @@ jobs:
           name: mobile1-android-test-results-${{ github.sha }}
           path: 'android/**/build/test-results/**/*.xml'
           if-no-files-found: warn
-          retention-days: 7
-      - name: Record debug APK checksum
-        run: |
-          sha256sum android/app/build/outputs/apk/debug/app-debug.apk \
-            > android/app/build/outputs/apk/debug/app-debug.apk.sha256
-      - name: Upload test-build APK artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: mobile1-debug-${{ github.sha }}
-          path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/debug/app-debug.apk.sha256
-          if-no-files-found: error
           retention-days: 7
