@@ -48,12 +48,17 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v6
-      - name: Install JDK 17
+      - name: Install JDK 17 for Kotlin toolchain
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
+      - name: Install JDK 21 for API 36 Robolectric tests
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Install Android SDK packages
         shell: bash
         run: |

@@ -88,6 +88,10 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Repeat JVM regression suite three times
         run: |
           set -euo pipefail
