@@ -790,6 +790,17 @@ class StatusActivity : Activity() {
     @Deprecated("Use Activity Result API in a later UI-only change")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PLAY_UPDATE_REQUEST) {
+            if (!::appUpdateStatus.isInitialized) return
+            if (resultCode == RESULT_OK) {
+                appUpdateStatus.text = "업데이트를 내려받고 있습니다"
+            } else {
+                appUpdateStatus.text = "업데이트는 보류되었습니다 · Google Play에서 언제든 다시 확인할 수 있습니다"
+                if (resultCode == RESULT_CANCELED) toast("업데이트를 나중으로 미뤘습니다")
+                else toast("Google Play 업데이트를 시작하지 못했습니다")
+            }
+            return
+        }
         if (requestCode == profileRequest && resultCode == RESULT_OK) {
             val uri = runCatching { SelectedDocumentInput.requireGrantedContentUri(data) }
                 .getOrElse { toast(it.message ?: "문서 선택 오류"); return }
@@ -998,20 +1009,6 @@ class StatusActivity : Activity() {
                     toast(error.message ?: "Google Play 업데이트 실패")
                 }
             }
-    }
-
-    @Deprecated("Google Play In-App Updates returns this legacy Activity result")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != PLAY_UPDATE_REQUEST) return
-        if (!::appUpdateStatus.isInitialized) return
-        if (resultCode == RESULT_OK) {
-            appUpdateStatus.text = "업데이트를 내려받고 있습니다"
-        } else {
-            appUpdateStatus.text = "업데이트는 보류되었습니다 · Google Play에서 언제든 다시 확인할 수 있습니다"
-            if (resultCode == RESULT_CANCELED) toast("업데이트를 나중으로 미뤘습니다")
-            else toast("Google Play 업데이트를 시작하지 못했습니다")
-        }
     }
 
     private fun startMobileNode() {
