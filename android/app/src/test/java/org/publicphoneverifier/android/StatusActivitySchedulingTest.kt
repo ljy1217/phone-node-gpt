@@ -54,22 +54,29 @@ class StatusActivitySchedulingTest {
             assertFalse(text.any { it.contains("충전·비종량") || it.contains("충전 중") })
             assertTrue(text.any { it == "검증 시작" })
             assertTrue(text.any { it == "검증 중지" })
-            assertTrue(text.any { it.contains("내 노드 보상") && it.contains("0 SOL") })
-            assertTrue(text.any { it.contains("참여 노드 수") && it.contains("0명") })
+            assertTrue(text.any { it.contains("내 노드 보상") && it.contains("0 SOL") && it.contains("지급 자료 미연결") })
+            assertTrue(text.any { it.contains("참여 노드 수") && it.contains("0명") && it.contains("실집계 대기") })
+            assertTrue(text.any { it.contains("내 노드 번호") && it.contains("등록 대기") })
+            assertTrue(text.any { it == "앱 전력" })
+            assertTrue(text.any { it == "미측정" })
+            assertTrue(text.any { it.contains("누적 실행") && it.contains("검증 기록") })
 
             val refresh = views.filterIsInstance<Button>().first { it.text == "BTC · ETH · SOL 팁 새로고침" }
-            val settings = views.filterIsInstance<Button>().first { it.text == "⚙" }
+            val settings = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n설정") }
             val homeTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n홈") }
             val participantsTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n네트워크") }
             val start = views.filterIsInstance<Button>().first { it.text == "검증 시작" }
             val importProfile = views.filterIsInstance<Button>().first { it.text == "기존 체인 프로필 가져오기" }
+            val profileSetup = views.filterIsInstance<Button>().first { it.text == "체인 프로필 설정" }
             val chainChoices = views.filterIsInstance<RadioGroup>().first()
             assertFalse("Verification must start after an explicitly trusted profile is saved, without a start button", start.isShown)
             assertFalse("Profile management belongs in settings", importProfile.isShown)
+            assertFalse("Profile setup button belongs in settings", profileSetup.isShown)
             assertFalse("Multi-chain RPC observation must be hidden on the customer screen", refresh.isShown)
             assertFalse("Chain switching must stay out of the customer home view", chainChoices.isShown)
             settings.performClick()
             assertTrue("Profile import appears inside settings", importProfile.isShown)
+            assertTrue("Profile setup appears inside settings", profileSetup.isShown)
             assertTrue("Multi-chain observation appears only after opening settings", refresh.isShown)
             assertTrue("Chain switching appears only inside settings", chainChoices.isShown)
             homeTab.performClick()
@@ -84,7 +91,7 @@ class StatusActivitySchedulingTest {
                 it.isShown && it.text.toString().contains("1,254,327")
             })
             settings.performClick()
-            assertTrue("Header settings icon opens settings", refresh.isShown)
+            assertTrue("Bottom settings tab opens settings", refresh.isShown)
         } finally {
             controller.pause().stop().destroy()
         }

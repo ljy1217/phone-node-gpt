@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
@@ -73,6 +74,10 @@ class StatusActivity : Activity() {
     private lateinit var liveChainCards: LinearLayout
     private val liveChainRows = mutableMapOf<String, TextView>()
     private lateinit var deviceTelemetry: TextView
+    private lateinit var batteryMetric: TextView
+    private lateinit var temperatureMetric: TextView
+    private lateinit var powerMetric: TextView
+    private lateinit var runtimeMetric: TextView
     private lateinit var liveRefreshButton: Button
     private lateinit var startNodeButton: Button
     private lateinit var stopNodeButton: Button
@@ -163,10 +168,12 @@ class StatusActivity : Activity() {
             val battery = if (level >= 0 && scale > 0) "${(level * 100 / scale).coerceIn(0, 100)}%" else "미확인"
             val temperature = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1)?.takeIf { it >= 0 }
                 ?.let { "%.1f°C".format(java.util.Locale.ROOT, it / 10.0) } ?: "미지원"
-            val observedAt = java.text.SimpleDateFormat("yyyy.MM.dd HH:mm", java.util.Locale.KOREA).format(java.util.Date())
+            val observedAt = java.text.SimpleDateFormat("yyyy.MM.dd (E) HH:mm", java.util.Locale.KOREA).format(java.util.Date())
             val model = listOf(android.os.Build.MANUFACTURER, android.os.Build.MODEL)
                 .filter { it.isNotBlank() }.distinct().joinToString(" ").ifBlank { "Android 기기" }
-            deviceTelemetry.text = "$model  ·  $observedAt\n배터리  $battery        배터리 온도  $temperature\n기기 관측값 · 앱 추가 소모량은 미측정입니다."
+            deviceTelemetry.text = "▣  $model     ·     $observedAt"
+            temperatureMetric.text = temperature
+            batteryMetric.text = battery
             mainHandler.postDelayed(this, TELEMETRY_REFRESH_MILLIS)
         }
     }
@@ -204,6 +211,8 @@ class StatusActivity : Activity() {
                     when {
                         row.elapsedStartRealtimeMillis != null && row.elapsedEndRealtimeMillis != null ->
                             (row.elapsedEndRealtimeMillis - row.elapsedStartRealtimeMillis).coerceAtLeast(0)
+                        row.status == "RUNNING" && row.elapsedStartRealtimeMillis != null ->
+                            (SystemClock.elapsedRealtime() - row.elapsedStartRealtimeMillis).coerceAtLeast(0)
                         row.endedAtMillis != null -> (row.endedAtMillis - row.startedAtMillis).coerceAtLeast(0)
                         else -> 0L
                     }
@@ -212,7 +221,7 @@ class StatusActivity : Activity() {
                     Locale.ROOT, totalElapsedMillis / 3_600_000,
                     (totalElapsedMillis / 60_000) % 60, (totalElapsedMillis / 1_000) % 60
                 )
-                val session = "참여 시작  $firstRun     누적 실행  $totalTime     검증 기록  ${rows.size}건"
+                val session = "▦  노드 참여 정보\n참여 시작  $firstRun\n누적 실행  $totalTime     ·     검증 기록  ${rows.size}건"
                 val recentHome = rows.takeLast(3).asReversed().joinToString("\n") { row ->
                     val time = SimpleDateFormat("yyyy.MM.dd HH:mm", Locale.KOREA).format(Date(row.startedAtMillis))
                     val label = if (row.status.equals("VERIFIED", ignoreCase = true)) "검증 완료" else row.status
@@ -225,6 +234,7 @@ class StatusActivity : Activity() {
                     homeRunSummary.text = latest
                     homeSessionSummary.text = session
                     homeRecentRecords.text = recentHome
+                    runtimeMetric.text = totalTime
                     mainHandler.postDelayed(this, RUN_MEASUREMENT_REFRESH_MILLIS)
                 }
             }
@@ -289,7 +299,7 @@ class StatusActivity : Activity() {
             gravity = android.view.Gravity.CENTER_VERTICAL
         }
         brandRow.addView(TextView(this).apply {
-            text = "✓"
+            text = "P"
             gravity = android.view.Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             setTypeface(typeface, Typeface.BOLD)
@@ -305,7 +315,7 @@ class StatusActivity : Activity() {
             setPadding(dp(9), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         brandRow.addView(TextView(this).apply {
-            text = "내 노드 보상\n0 SOL\n누적 적립량 · 지급 자료 미연결"
+            text = "내 노드 보상\n0 SOL\n지급 자료 미연결"
             gravity = android.view.Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(typeface, Typeface.BOLD)
@@ -314,16 +324,6 @@ class StatusActivity : Activity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = roundedSurface(Color.WHITE, 18)
         }, LinearLayout.LayoutParams(dp(148), ViewGroup.LayoutParams.WRAP_CONTENT))
-        brandRow.addView(Button(this).apply {
-            text = "⚙"
-            textSize = 22f
-            isAllCaps = false
-            setTextColor(Color.rgb(83, 49, 135))
-            background = roundedSurface(Color.WHITE, 16)
-            setOnClickListener {
-                showDashboardTab("설정")
-            }
-        }, LinearLayout.LayoutParams(dp(52), dp(48)))
         content.addView(brandRow, lp())
         content.addView(TextView(this).apply {
             text = "휴대폰 노드 검증자"
@@ -340,26 +340,57 @@ class StatusActivity : Activity() {
             gravity = android.view.Gravity.CENTER
         })
         content.addView(TextView(this).apply {
-            text = "블록 증거를 휴대폰에서 직접 확인합니다"
+            text = "모바일 검증 · 증거 확인 · 네트워크 참여"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(Color.rgb(90, 79, 114))
             gravity = android.view.Gravity.CENTER
             setPadding(0, dp(4), 0, dp(10))
         })
-        content.addView(TextView(this).apply {
-            text = "기기 상태 · 실시간 관측"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.rgb(45, 36, 69))
-        }, lp())
         deviceTelemetry = TextView(this).apply {
-            textSize = 14f
-            setTextColor(Color.rgb(47, 42, 61))
-            setLineSpacing(dp(4).toFloat(), 1f)
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = roundedSurface(Color.WHITE, 20)
+            text = "▣  Android 기기     ·     현재 시각 확인 중"
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(54, 43, 80))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = roundedSurface(Color.rgb(247, 244, 255), 20)
         }
         content.addView(deviceTelemetry, lp())
+        val metricRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(4), dp(10), dp(4), dp(10))
+            background = roundedSurface(Color.WHITE, 18)
+        }
+        fun addMetric(label: String, initial: String): TextView {
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+            }
+            cell.addView(TextView(this).apply {
+                text = label
+                textSize = 10f
+                gravity = android.view.Gravity.CENTER
+                setTextColor(Color.rgb(95, 81, 121))
+            })
+            val value = TextView(this).apply {
+                text = initial
+                textSize = 12f
+                setTypeface(typeface, Typeface.BOLD)
+                gravity = android.view.Gravity.CENTER
+                setTextColor(Color.rgb(47, 33, 83))
+                maxLines = 1
+                setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM)
+            }
+            cell.addView(value)
+            metricRow.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            return value
+        }
+        temperatureMetric = addMetric("온도", "미지원")
+        batteryMetric = addMetric("배터리", "미확인")
+        powerMetric = addMetric("앱 전력", "미측정")
+        runtimeMetric = addMetric("누적 실행", "00:00:00")
+        content.addView(metricRow, lp())
         runTelemetry = TextView(this).apply {
             text = "실행 중 계측 · 아직 기록 없음"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -412,17 +443,13 @@ class StatusActivity : Activity() {
             setOnClickListener { refreshLiveChainObservations() }
         }
         advanced.addView(liveRefreshButton, lp())
-        content.addView(TextView(this).apply {
-            text = "선택된 검증 체인"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.rgb(35, 26, 65))
-            setPadding(0, dp(10), 0, 0)
-        }, lp())
         chainInfo = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            text = "선택 체인 · 상태 확인 중"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.rgb(63, 48, 106))
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setLineSpacing(dp(4).toFloat(), 1f)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             background = roundedSurface(Color.WHITE, 18)
         }
         content.addView(chainInfo, lp())
@@ -432,10 +459,13 @@ class StatusActivity : Activity() {
             setTextColor(Color.rgb(80, 57, 116))
             setPadding(dp(16), dp(12), dp(16), dp(12))
             background = roundedSurface(Color.WHITE, 18)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showDashboardTab("설정") }
         }
         content.addView(homeProfileStatus, lp())
         val participantSummary = TextView(this).apply {
-            text = "참여 노드 수  0명  ·  실집계 연결 대기\n내 노드 번호  등록 대기"
+            text = "👥  참여 노드 수   0명  ·  실집계 대기\n▣  내 노드 번호   등록 대기"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.rgb(63, 48, 106))
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -447,7 +477,7 @@ class StatusActivity : Activity() {
         }
         content.addView(participantSummary, lp())
         homeSessionSummary = TextView(this).apply {
-            text = "참여 시작  기록 없음     누적 실행  00:00:00     검증 기록  0건"
+            text = "▦  노드 참여 정보\n참여 시작  기록 없음\n누적 실행  00:00:00     ·     검증 기록  0건"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.rgb(47, 42, 61))
@@ -484,6 +514,7 @@ class StatusActivity : Activity() {
         content.addView(homeRunSummary, lp())
         content.addView(Button(this).apply {
             text = "체인 프로필 설정"
+            tag = "settings"
             isAllCaps = false
             setTextColor(Color.WHITE)
             textSize = 17f
@@ -548,7 +579,8 @@ class StatusActivity : Activity() {
         }
         content.addView(stopNodeButton, lp())
         content.addView(TextView(this).apply {
-            text = "자동 검증은 직접 확인한 체인 신뢰 프로필을 저장한 뒤 시작됩니다. 프로필 설정은 오른쪽 위 ⚙에서 엽니다."
+            tag = "settings"
+            text = "자동 검증은 직접 확인한 체인 신뢰 프로필을 저장한 뒤 시작됩니다. 프로필과 앱 업데이트는 설정에서 관리합니다."
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(Color.rgb(90, 79, 114))
             setPadding(dp(4), dp(6), dp(4), dp(2))
@@ -744,7 +776,7 @@ class StatusActivity : Activity() {
         pageViews.forEach { view ->
             content.removeView(view)
             when {
-                view === advanced -> settingsPage.addView(view, lp())
+                view === advanced || view.tag == "settings" -> settingsPage.addView(view, lp())
                 view === runTelemetry || view === status || view === historyText || view.tag == "기록" -> recordsPage.addView(view, lp())
                 else -> homePage.addView(view, lp())
             }
@@ -1016,9 +1048,14 @@ class StatusActivity : Activity() {
                 startNodeButton.isEnabled = snapshot.startEnabled
                 stopNodeButton.isEnabled = snapshot.stopEnabled
                 stopNodeButton.visibility = if (snapshot.stopEnabled) View.VISIBLE else View.GONE
-                chainInfo.text = snapshot.chainInfo
+                val selectedChain = NodePreferences.chain(applicationContext).label.uppercase(Locale.KOREA)
+                chainInfo.text = "$selectedChain\n$dashboardState"
+                chainInfo.setTextColor(if (snapshot.stopEnabled) Color.rgb(32, 160, 65) else Color.rgb(103, 78, 137))
                 status.text = snapshot.statusText
-                homeProfileStatus.text = "$dashboardState\n$profileSummary"
+                val statusDetail = snapshot.chainInfo.lines().drop(1).joinToString("\n").ifBlank {
+                    snapshot.chainInfo.lines().firstOrNull().orEmpty()
+                }
+                homeProfileStatus.text = "$dashboardState\n$profileSummary\n$statusDetail"
             }
         }
     }
