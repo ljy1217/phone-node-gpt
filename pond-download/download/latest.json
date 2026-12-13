@@ -4,5 +4,13 @@
   "versionCode": 0,
   "versionName": "",
   "apkUrl": "",
-  "sha256": ""
+  "sha256": "",
+  "test": {
+    "status": "unavailable",
+    "apkUrl": "/download/test.apk",
+    "versionCode": 0,
+    "versionName": "",
+    "sha256": "",
+    "sourceCommit": ""
+  }
 }
