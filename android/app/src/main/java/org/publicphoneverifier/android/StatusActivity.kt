@@ -1052,7 +1052,9 @@ class StatusActivity : Activity() {
                 chainInfo.text = "$selectedChain\n$dashboardState"
                 chainInfo.setTextColor(if (snapshot.stopEnabled) Color.rgb(32, 160, 65) else Color.rgb(103, 78, 137))
                 status.text = snapshot.statusText
-                homeProfileStatus.text = "$dashboardState\n$profileSummary"
+                val statusDetail = snapshot.chainInfo.lines().drop(1).firstOrNull()?.takeIf { it.isNotBlank() }
+                    ?: snapshot.chainInfo.lines().firstOrNull().orEmpty()
+                homeProfileStatus.text = "$dashboardState\n$profileSummary\n$statusDetail"
             }
         }
     }
