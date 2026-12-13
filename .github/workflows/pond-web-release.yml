@@ -126,6 +126,7 @@ jobs:
           grep -F "name='org.publicphoneverifier.android'" <<< "$BADGING"
           VERSION_CODE="$(sed -n "s/.*versionCode='\\([0-9][0-9]*\\)'.*/\\1/p" <<< "$BADGING" | head -1)"
           test -n "$VERSION_CODE"
+          export VERSION_CODE
           python3 - <<'PY'
           import json
           import os
