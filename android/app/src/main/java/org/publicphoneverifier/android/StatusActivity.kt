@@ -148,6 +148,7 @@ class StatusActivity : Activity() {
     private lateinit var runTelemetry: TextView
     private lateinit var homeRunSummary: TextView
     private lateinit var homeProfileStatus: TextView
+    private lateinit var networkProfileStatus: TextView
     private lateinit var homeSessionSummary: TextView
     private lateinit var homeRecentRecords: TextView
     private lateinit var historyText: TextView
@@ -212,7 +213,7 @@ class StatusActivity : Activity() {
                     Locale.ROOT, totalElapsedMillis / 3_600_000,
                     (totalElapsedMillis / 60_000) % 60, (totalElapsedMillis / 1_000) % 60
                 )
-                val session = "참여 시작  $firstRun     누적 실행  $totalTime     검증 기록  ${rows.size}건"
+                val session = "첫 검증 실행  $firstRun     누적 실행 시간  $totalTime     실행 기록  ${rows.size}건"
                 val recentHome = rows.takeLast(3).asReversed().joinToString("\n") { row ->
                     val time = SimpleDateFormat("yyyy.MM.dd HH:mm", Locale.KOREA).format(Date(row.startedAtMillis))
                     val label = if (row.status.equals("VERIFIED", ignoreCase = true)) "검증 완료" else row.status
@@ -305,7 +306,7 @@ class StatusActivity : Activity() {
             setPadding(dp(9), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         brandRow.addView(TextView(this).apply {
-            text = "내 노드 보상\n0 SOL\n누적 적립량 · 지급 자료 미연결"
+            text = "내 노드 보상\n보상 자료 미연결\n누적 지급량 미측정"
             gravity = android.view.Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(typeface, Typeface.BOLD)
@@ -435,7 +436,7 @@ class StatusActivity : Activity() {
         }
         content.addView(homeProfileStatus, lp())
         val participantSummary = TextView(this).apply {
-            text = "참여 노드 수  0명  ·  실집계 연결 대기\n내 노드 번호  등록 대기"
+            text = "POND 참여자 수  집계 미연결\n내 노드 번호  등록 자료 없음"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.rgb(63, 48, 106))
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -447,7 +448,7 @@ class StatusActivity : Activity() {
         }
         content.addView(participantSummary, lp())
         homeSessionSummary = TextView(this).apply {
-            text = "참여 시작  기록 없음     누적 실행  00:00:00     검증 기록  0건"
+            text = "첫 검증 실행  기록 없음     누적 실행 시간  00:00:00     실행 기록  0건"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.rgb(47, 42, 61))
@@ -762,13 +763,22 @@ class StatusActivity : Activity() {
             setTextColor(Color.rgb(35, 26, 65))
         }, lp())
         participantsPage.addView(TextView(this).apply {
-            text = "현재 POND 참여자 집계 자료가 연결되지 않아 0명으로 표시합니다. 자료가 연결되면 실제 참여 수로 갱신됩니다. Solana 네트워크 검증자 수와 POND 앱 참여자 수는 서로 다른 값입니다."
+            text = "POND 참여자 집계 출처가 연결되지 않아 참여자 수와 내 노드 번호를 제공하지 않습니다. Solana 네트워크 검증자 수는 POND 앱 참여자 수와 별개입니다."
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setTextColor(Color.rgb(76, 54, 105))
             setLineSpacing(dp(5).toFloat(), 1f)
             setPadding(dp(16), dp(16), dp(16), dp(16))
             background = roundedSurface(Color.WHITE, 20)
         }, lp())
+        networkProfileStatus = TextView(this).apply {
+            text = "선택된 검증 프로필이 없습니다. 설정에서 사용자가 확인한 프로필을 저장하면 여기에 표시됩니다."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(Color.rgb(63, 48, 106))
+            setLineSpacing(dp(4).toFloat(), 1f)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = roundedSurface(Color.WHITE, 20)
+        }
+        participantsPage.addView(networkProfileStatus, lp())
         content.addView(homePage)
         content.addView(recordsPage)
         content.addView(participantsPage)
@@ -1005,6 +1015,15 @@ class StatusActivity : Activity() {
             } else {
                 "프로필 확인됨 · ${selectedProfile.chain.chainId}/${selectedProfile.chain.networkId}\n프로필 확인 후 안전 조건에서 자동 검증합니다."
             }
+            val checkpoint = selectedProfile?.anchor?.checkpoint
+            val networkProfileSummary = if (selectedProfile == null || checkpoint == null) {
+                "선택된 검증 프로필 없음\n프로필 설정 후 체인, 신뢰 시작점, 등록 출처가 여기에 표시됩니다."
+            } else {
+                val shortBlockId = checkpoint.blockId.take(16).let { if (checkpoint.blockId.length > 16) "$it…" else it }
+                "선택된 검증 프로필\n${selectedProfile.chain.chainId} / ${selectedProfile.chain.networkId}\n" +
+                    "신뢰 시작점 ${checkpoint.position} · 블록 $shortBlockId\n" +
+                    "설정된 공개 출처 ${selectedProfile.sources.size}개 · 연결 상태는 별도 확인 필요"
+            }
             val dashboardState = when {
                 snapshot.stopEnabled -> "자동 검증 중"
                 selectedProfile == null -> "프로필 설정 필요"
@@ -1019,6 +1038,7 @@ class StatusActivity : Activity() {
                 chainInfo.text = snapshot.chainInfo
                 status.text = snapshot.statusText
                 homeProfileStatus.text = "$dashboardState\n$profileSummary"
+                networkProfileStatus.text = networkProfileSummary
             }
         }
     }
