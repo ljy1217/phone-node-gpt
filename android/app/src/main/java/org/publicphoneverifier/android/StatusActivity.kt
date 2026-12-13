@@ -456,6 +456,9 @@ class StatusActivity : Activity() {
             setTextColor(Color.rgb(80, 57, 116))
             setPadding(dp(16), dp(12), dp(16), dp(12))
             background = roundedSurface(Color.WHITE, 18)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showDashboardTab("설정") }
         }
         content.addView(homeProfileStatus, lp())
         val participantSummary = TextView(this).apply {
@@ -508,6 +511,7 @@ class StatusActivity : Activity() {
         content.addView(homeRunSummary, lp())
         content.addView(Button(this).apply {
             text = "체인 프로필 설정"
+            tag = "settings"
             isAllCaps = false
             setTextColor(Color.WHITE)
             textSize = 17f
@@ -572,6 +576,7 @@ class StatusActivity : Activity() {
         }
         content.addView(stopNodeButton, lp())
         content.addView(TextView(this).apply {
+            tag = "settings"
             text = "자동 검증은 직접 확인한 체인 신뢰 프로필을 저장한 뒤 시작됩니다. 프로필과 앱 업데이트는 설정에서 관리합니다."
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(Color.rgb(90, 79, 114))
@@ -768,7 +773,7 @@ class StatusActivity : Activity() {
         pageViews.forEach { view ->
             content.removeView(view)
             when {
-                view === advanced -> settingsPage.addView(view, lp())
+                view === advanced || view.tag == "settings" -> settingsPage.addView(view, lp())
                 view === runTelemetry || view === status || view === historyText || view.tag == "기록" -> recordsPage.addView(view, lp())
                 else -> homePage.addView(view, lp())
             }
