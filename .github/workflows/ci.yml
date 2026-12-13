@@ -87,6 +87,44 @@ jobs:
         run: |
           chmod +x ./android/gradlew
           ./android/gradlew --no-daemon -p android :app:testDebugUnitTest :app:assembleDebug
+      - name: Prepare POND phone-test package
+        if: success()
+        env:
+          POND_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          POND_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          package_dir="$RUNNER_TEMP/pond-mobile1-test-package"
+          mkdir -p "$package_dir"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$package_dir/POND-Mobile1-TEST-debug.apk"
+          git archive --format=zip --output="$package_dir/POND-Mobile1-source.zip" HEAD
+          cat > "$package_dir/README-KO.md" <<EOF
+          POND 휴대폰 시험 패키지
+
+          APK: POND-Mobile1-TEST-debug.apk
+          용도: UI·기능 시험용 debug APK입니다. 정식 배포판이나 기존 앱 업데이트용 APK가 아닙니다.
+          POND 고정 페이지: https://pond-mobile1-download.vercel.app/download
+          PR 소스 커밋: $POND_SOURCE_COMMIT
+          실제 빌드 커밋: $POND_BUILD_COMMIT
+
+          주의: Android debug 서명은 정식 release 서명과 다릅니다. 이미 같은 applicationId의 다른 서명 앱이 설치되어 있으면 업데이트가 거부될 수 있습니다. 앱을 지우면 기기 내 앱 데이터가 삭제될 수 있으니 데이터가 중요하면 제거 전에 보존 방법을 확인하세요.
+          EOF
+          (
+            cd "$package_dir"
+            sha256sum POND-Mobile1-TEST-debug.apk POND-Mobile1-source.zip > SHA256SUMS.txt
+          )
+      - name: Upload integrated POND phone-test package
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: POND-Mobile1-test-package-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/pond-mobile1-test-package/POND-Mobile1-TEST-debug.apk
+            ${{ runner.temp }}/pond-mobile1-test-package/POND-Mobile1-source.zip
+            ${{ runner.temp }}/pond-mobile1-test-package/README-KO.md
+            ${{ runner.temp }}/pond-mobile1-test-package/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload Android test results
         if: always()
         uses: actions/upload-artifact@v7
