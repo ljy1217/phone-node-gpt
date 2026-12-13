@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.RadioGroup
 import android.widget.TextView
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,6 +55,8 @@ class StatusActivitySchedulingTest {
             assertFalse(text.any { it.contains("충전·비종량") || it.contains("충전 중") })
             assertTrue(text.any { it == "검증 시작" })
             assertTrue(text.any { it == "검증 중지" })
+            val pondWordmark = views.filterIsInstance<TextView>().first { it.text.toString() == "POND" }
+            assertEquals("POND wordmark remains a single line on narrow phones", 1, pondWordmark.maxLines)
             assertTrue(text.any { it.contains("내 노드 보상") && it.contains("누적 지급량 미측정") })
             assertTrue(text.any { it.contains("POND 참여자 수") && it.contains("집계 미연결") })
             assertFalse(text.any { it.contains("0.001 SOL") || it.contains("1,254,327") || it.contains("참여 노드 수") && it.contains("0명") })
@@ -63,6 +66,7 @@ class StatusActivitySchedulingTest {
             val homeTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n홈") }
             val participantsTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n네트워크") }
             val infoTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n정보") }
+            val settingsTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n설정") }
             val start = views.filterIsInstance<Button>().first { it.text == "검증 시작" }
             val importProfile = views.filterIsInstance<Button>().first { it.text == "기존 체인 프로필 가져오기" }
             val chainChoices = views.filterIsInstance<RadioGroup>().first()
@@ -77,6 +81,9 @@ class StatusActivitySchedulingTest {
             homeTab.performClick()
             assertFalse("Returning to the dashboard hides internal observation", refresh.isShown)
             assertFalse("Returning to the dashboard hides chain switching", chainChoices.isShown)
+            settingsTab.performClick()
+            assertTrue("Bottom settings button opens settings", importProfile.isShown)
+            homeTab.performClick()
             participantsTab.performClick()
             val participantNotice = views.filterIsInstance<TextView>().first {
                 it.text.toString().contains("POND 참여자 집계 출처가 연결되지 않아")
