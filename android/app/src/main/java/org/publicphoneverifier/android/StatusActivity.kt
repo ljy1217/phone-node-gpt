@@ -148,6 +148,8 @@ class StatusActivity : Activity() {
     private lateinit var runTelemetry: TextView
     private lateinit var homeRunSummary: TextView
     private lateinit var homeProfileStatus: TextView
+    private lateinit var homeSessionSummary: TextView
+    private lateinit var homeRecentRecords: TextView
     private lateinit var historyText: TextView
     private lateinit var rootLayout: LinearLayout
     private val navigationButtons = linkedMapOf<String, TextView>()
@@ -162,7 +164,9 @@ class StatusActivity : Activity() {
             val temperature = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1)?.takeIf { it >= 0 }
                 ?.let { "%.1f°C".format(java.util.Locale.ROOT, it / 10.0) } ?: "미지원"
             val observedAt = java.text.SimpleDateFormat("yyyy.MM.dd HH:mm", java.util.Locale.KOREA).format(java.util.Date())
-            deviceTelemetry.text = "현재 시각  $observedAt\n배터리  $battery        배터리 온도  $temperature\n기기 관측값 · 앱 추가 소모량은 미측정입니다."
+            val model = listOf(android.os.Build.MANUFACTURER, android.os.Build.MODEL)
+                .filter { it.isNotBlank() }.distinct().joinToString(" ").ifBlank { "Android 기기" }
+            deviceTelemetry.text = "$model  ·  $observedAt\n배터리  $battery        배터리 온도  $temperature\n기기 관측값 · 앱 추가 소모량은 미측정입니다."
             mainHandler.postDelayed(this, TELEMETRY_REFRESH_MILLIS)
         }
     }
@@ -196,11 +200,31 @@ class StatusActivity : Activity() {
                     val bytes = row.bytesReceived?.let { "$it B" } ?: "미확인"
                     "최근 실행  $started · ${row.status}\n실행 시간 $duration · 수신량 $bytes"
                 } ?: "최근 실행  기록 없음 · 실행 시간 미측정 · 수신량 미측정"
+                val totalElapsedMillis = rows.sumOf { row ->
+                    when {
+                        row.elapsedStartRealtimeMillis != null && row.elapsedEndRealtimeMillis != null ->
+                            (row.elapsedEndRealtimeMillis - row.elapsedStartRealtimeMillis).coerceAtLeast(0)
+                        row.endedAtMillis != null -> (row.endedAtMillis - row.startedAtMillis).coerceAtLeast(0)
+                        else -> 0L
+                    }
+                }
+                val totalTime = "%02d:%02d:%02d".format(
+                    Locale.ROOT, totalElapsedMillis / 3_600_000,
+                    (totalElapsedMillis / 60_000) % 60, (totalElapsedMillis / 1_000) % 60
+                )
+                val session = "참여 시작  $firstRun     누적 실행  $totalTime     검증 기록  ${rows.size}건"
+                val recentHome = rows.takeLast(3).asReversed().joinToString("\n") { row ->
+                    val time = SimpleDateFormat("yyyy.MM.dd HH:mm", Locale.KOREA).format(Date(row.startedAtMillis))
+                    val label = if (row.status.equals("VERIFIED", ignoreCase = true)) "검증 완료" else row.status
+                    "●  $label  ·  $time\n    ${row.stopReason}"
+                }.ifBlank { "기록이 없습니다. 실제 검증이 실행되면 여기에 시각과 결과가 표시됩니다." }
                 mainHandler.post {
                     if (isFinishing || isDestroyed) return@post
                     runTelemetry.text = summary
                     historyText.text = history
                     homeRunSummary.text = latest
+                    homeSessionSummary.text = session
+                    homeRecentRecords.text = recentHome
                     mainHandler.postDelayed(this, RUN_MEASUREMENT_REFRESH_MILLIS)
                 }
             }
@@ -280,6 +304,16 @@ class StatusActivity : Activity() {
             setTextColor(Color.rgb(85, 34, 184))
             setPadding(dp(9), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        brandRow.addView(TextView(this).apply {
+            text = "내 노드 보상\n0 SOL\n누적 적립량 · 지급 자료 미연결"
+            gravity = android.view.Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(83, 35, 144))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = roundedSurface(Color.WHITE, 18)
+        }, LinearLayout.LayoutParams(dp(148), ViewGroup.LayoutParams.WRAP_CONTENT))
         brandRow.addView(Button(this).apply {
             text = "⚙"
             textSize = 22f
@@ -401,7 +435,7 @@ class StatusActivity : Activity() {
         }
         content.addView(homeProfileStatus, lp())
         val participantSummary = TextView(this).apply {
-            text = "참여자 현황\nPOND 집계 자료 미연결"
+            text = "참여 노드 수  0명  ·  실집계 연결 대기\n내 노드 번호  등록 대기"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.rgb(63, 48, 106))
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -409,9 +443,35 @@ class StatusActivity : Activity() {
             background = roundedSurface(Color.WHITE, 18)
             isClickable = true
             isFocusable = true
-            setOnClickListener { showDashboardTab("참가자") }
+            setOnClickListener { showDashboardTab("네트워크") }
         }
         content.addView(participantSummary, lp())
+        homeSessionSummary = TextView(this).apply {
+            text = "참여 시작  기록 없음     누적 실행  00:00:00     검증 기록  0건"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(47, 42, 61))
+            setLineSpacing(dp(4).toFloat(), 1f)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = roundedSurface(Color.WHITE, 20)
+        }
+        content.addView(homeSessionSummary, lp())
+        content.addView(TextView(this).apply {
+            text = "최근 기록"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.rgb(35, 26, 65))
+            setPadding(0, dp(8), 0, 0)
+        }, lp())
+        homeRecentRecords = TextView(this).apply {
+            text = "기록이 없습니다. 실제 검증이 실행되면 여기에 시각과 결과가 표시됩니다."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Color.rgb(47, 42, 61))
+            setLineSpacing(dp(5).toFloat(), 1f)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = roundedSurface(Color.WHITE, 20)
+        }
+        content.addView(homeRecentRecords, lp())
         homeRunSummary = TextView(this).apply {
             text = "최근 실행  기록 없음 · 실행 시간 미측정 · 수신량 미측정"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -419,6 +479,7 @@ class StatusActivity : Activity() {
             setLineSpacing(dp(3).toFloat(), 1f)
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = roundedSurface(Color.WHITE, 18)
+            tag = "기록"
         }
         content.addView(homeRunSummary, lp())
         content.addView(Button(this).apply {
@@ -689,19 +750,19 @@ class StatusActivity : Activity() {
             }
         }
         recordsPage.addView(TextView(this).apply {
-            text = "검증 기록"
+            text = "기기 · 검증 정보"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.rgb(35, 26, 65))
         }, lp())
         participantsPage.addView(TextView(this).apply {
-            text = "참여자 현황"
+            text = "네트워크 참여 현황"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.rgb(35, 26, 65))
         }, lp())
         participantsPage.addView(TextView(this).apply {
-            text = "POND 참여자 수는 현재 연결된 등록망이나 집계 출처가 없습니다. 실제 자료가 연결되기 전까지 인원 숫자를 표시하지 않습니다. 솔라나 네트워크 검증자 수와 POND 앱 참여자 수는 서로 다른 값입니다."
+            text = "현재 POND 참여자 집계 자료가 연결되지 않아 0명으로 표시합니다. 자료가 연결되면 실제 참여 수로 갱신됩니다. Solana 네트워크 검증자 수와 POND 앱 참여자 수는 서로 다른 값입니다."
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setTextColor(Color.rgb(76, 54, 105))
             setLineSpacing(dp(5).toFloat(), 1f)
@@ -712,7 +773,7 @@ class StatusActivity : Activity() {
         content.addView(recordsPage)
         content.addView(participantsPage)
         content.addView(settingsPage)
-        val pages = mapOf("검증" to homePage, "기록" to recordsPage, "참가자" to participantsPage, "설정" to settingsPage)
+        val pages = mapOf("홈" to homePage, "정보" to recordsPage, "네트워크" to participantsPage, "설정" to settingsPage)
         fun selectTab(label: String) {
             pages.forEach { (name, page) -> page.visibility = if (name == label) View.VISIBLE else View.GONE }
             advanced.visibility = if (label == "설정") View.VISIBLE else View.GONE
@@ -729,7 +790,7 @@ class StatusActivity : Activity() {
             setPadding(dp(4), dp(4), dp(4), dp(4))
             background = roundedSurface(Color.WHITE, 18)
         }
-        listOf("검증" to "⌂", "기록" to "▤", "참가자" to "●", "설정" to "⚙").forEach { (label, icon) ->
+        listOf("홈" to "⌂", "네트워크" to "◇", "설정" to "⚙", "정보" to "ⓘ").forEach { (label, icon) ->
             val button = TextView(this).apply {
                 text = "$icon\n$label"
                 gravity = android.view.Gravity.CENTER
@@ -745,7 +806,7 @@ class StatusActivity : Activity() {
         rootLayout.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(rootLayout)
         WindowInsetPolicy.install(rootLayout)
-        selectTab("검증")
+        selectTab("홈")
         updateChainPanel(choice)
         runCatching {
             WorkManager.getInstance(applicationContext)
@@ -944,6 +1005,12 @@ class StatusActivity : Activity() {
             } else {
                 "프로필 확인됨 · ${selectedProfile.chain.chainId}/${selectedProfile.chain.networkId}\n프로필 확인 후 안전 조건에서 자동 검증합니다."
             }
+            val dashboardState = when {
+                snapshot.stopEnabled -> "자동 검증 중"
+                selectedProfile == null -> "프로필 설정 필요"
+                snapshot.startEnabled -> "자동 검증 대기"
+                else -> "검증 준비 필요"
+            }
             mainHandler.post {
                 if (isFinishing || isDestroyed || sequence != refreshSequence) return@post
                 startNodeButton.isEnabled = snapshot.startEnabled
@@ -951,7 +1018,7 @@ class StatusActivity : Activity() {
                 stopNodeButton.visibility = if (snapshot.stopEnabled) View.VISIBLE else View.GONE
                 chainInfo.text = snapshot.chainInfo
                 status.text = snapshot.statusText
-                homeProfileStatus.text = profileSummary
+                homeProfileStatus.text = "$dashboardState\n$profileSummary"
             }
         }
     }
