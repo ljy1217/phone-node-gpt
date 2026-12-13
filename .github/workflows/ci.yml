@@ -87,6 +87,38 @@ jobs:
         run: |
           chmod +x ./android/gradlew
           ./android/gradlew --no-daemon -p android :app:testDebugUnitTest :app:assembleDebug
+      - name: Assemble clean POND source and matching APK bundle
+        if: github.ref == 'refs/heads/development/mobile1-pond-cleanup-01'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p package/source
+          git archive --format=tar HEAD \
+            README.md BUILD_GUIDE.md .gitignore build.gradle.kts settings.gradle.kts gradle.properties gradle \
+            android core \
+            adapters/bitcoin-pow adapters/ethereum-sync-committee adapters/solana-alpenglow \
+            test test-vectors \
+            docs/mobile1-plugin-contract.md docs/mobile1-release-baseline.md docs/mobile1-release-gates.md docs/mobile1-cleanup-baseline-03.md docs/adapters \
+            .github/workflows/ci.yml .github/workflows/security.yml .github/workflows/play-bundle.yml \
+            | tar -xf - -C package/source
+          cp android/app/build/outputs/apk/debug/app-debug.apk package/POND-Mobile1-preview.apk
+          printf '%s\n' "$GITHUB_SHA" > package/SOURCE_COMMIT.txt
+          sha256sum package/POND-Mobile1-preview.apk > package/POND-Mobile1-preview.apk.sha256
+          (cd package && zip -q -r "$RUNNER_TEMP/POND-Mobile1-clean.zip" .)
+          sha256sum "$RUNNER_TEMP/POND-Mobile1-clean.zip" > "$RUNNER_TEMP/POND-Mobile1-clean.zip.sha256"
+      - name: Upload clean source, APK, and checksums
+        if: github.ref == 'refs/heads/development/mobile1-pond-cleanup-01'
+        uses: actions/upload-artifact@v7
+        with:
+          name: POND-Mobile1-clean-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/POND-Mobile1-clean.zip
+            ${{ runner.temp }}/POND-Mobile1-clean.zip.sha256
+            package/POND-Mobile1-preview.apk
+            package/POND-Mobile1-preview.apk.sha256
+            package/SOURCE_COMMIT.txt
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload Android test results
         if: always()
         uses: actions/upload-artifact@v7
