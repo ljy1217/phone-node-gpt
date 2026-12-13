@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 set +x
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ANDROID_DIR="$ROOT/android"
 WEB_DIR="$ROOT/pond-download"
 APP_ID="org.publicphoneverifier.android"
