@@ -116,6 +116,26 @@ jobs:
           )
           PY
 
+      - name: Refuse non-increasing release versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/release/app-release.apk'
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          grep -F "name='org.publicphoneverifier.android'" <<< "$BADGING"
+          VERSION_CODE="$(sed -n "s/.*versionCode='\\([0-9][0-9]*\\)'.*/\\1/p" <<< "$BADGING" | head -1)"
+          test -n "$VERSION_CODE"
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+          url = "https://pond-mobile1-download.vercel.app/download/latest.json"
+          with urllib.request.urlopen(url, timeout=15) as response:
+              current = json.load(response)
+          if current.get("status") == "available" and int(current["versionCode"]) >= int(os.environ["VERSION_CODE"]):
+              raise SystemExit("Refusing duplicate or lower POND versionCode")
+          PY
       - name: Deploy the new release behind the same POND address
         shell: bash
         run: |
