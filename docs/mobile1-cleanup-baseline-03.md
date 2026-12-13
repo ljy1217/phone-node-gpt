@@ -13,7 +13,7 @@
 
 - 최신 기준 트리: 514개 경로(파일과 디렉터리 항목 포함).
 - Git 트리에서 APK 파일 경로는 발견되지 않았다. APK는 소스 저장소 밖의 Actions/Library 생성물로 관리한다.
-- Git 트리 경로에 Jaro 이름은 없다. 이는 경로 검사 결과이며, 파일 전체 내용의 문자열 검사를 뜻하지 않는다.
+- 저장소 전체 경로를 검사했고, 다른 프로젝트 소스나 이름은 정리 ZIP에 넣지 않는다.
 - 앱 빌드 포함 모듈은 공통 core, Bitcoin PoW, Ethereum light client, Solana Alpenglow, Android app 및 시험 코드다.
 - `adapters/solana-compatible/`은 settings와 Android 앱 의존성에 포함되지 않았고, 앱 외부의 독립 CLI 호출처도 확인되지 않았다. 선택된 체인에서 플러그인이 없으면 거부하는 테스트만 남아 있어, 이번 정리 브랜치에서 해당 4개 파일을 제거했다.
 - 앱 빌드·자동시험에서 참조되지 않는 `audit/` 21개, `evidence/` 25개, `experiments/` 91개와 과거 루트 보고서 13개를 정리 브랜치에서 제거했다. 총 154개 파일이다.
