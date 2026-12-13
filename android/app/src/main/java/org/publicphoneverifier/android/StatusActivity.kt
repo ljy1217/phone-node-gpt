@@ -174,7 +174,7 @@ class StatusActivity : Activity() {
                     Locale.ROOT, totalElapsedMillis / 3_600_000,
                     (totalElapsedMillis / 60_000) % 60, (totalElapsedMillis / 1_000) % 60
                 )
-                val session = "참여 시작  $firstRun     누적 실행  $totalTime     검증 기록  ${rows.size}건"
+                val session = "노드 참여 정보\n참여 시작  $firstRun\n누적 실행  $totalTime  ·  검증 성공 ${rows.count { it.status.equals("VERIFIED", ignoreCase = true) }}건"
                 val recentHome = rows.takeLast(3).asReversed().joinToString("\n") { row ->
                     val time = SimpleDateFormat("yyyy.MM.dd HH:mm", Locale.KOREA).format(Date(row.startedAtMillis))
                     val label = if (row.status.equals("VERIFIED", ignoreCase = true)) "검증 완료" else row.status
@@ -251,7 +251,7 @@ class StatusActivity : Activity() {
             gravity = android.view.Gravity.CENTER_VERTICAL
         }
         brandRow.addView(TextView(this).apply {
-            text = "✓"
+            text = "P"
             gravity = android.view.Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             setTypeface(typeface, Typeface.BOLD)
@@ -267,7 +267,7 @@ class StatusActivity : Activity() {
             setPadding(dp(9), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         brandRow.addView(TextView(this).apply {
-            text = "내 노드 보상\n0 SOL\n누적 적립량 · 지급 자료 미연결"
+            text = "내 노드 보상\n미연결\n누적 적립량"
             gravity = android.view.Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(typeface, Typeface.BOLD)
@@ -397,7 +397,7 @@ class StatusActivity : Activity() {
         }
         content.addView(homeProfileStatus, lp())
         val participantSummary = TextView(this).apply {
-            text = "참여 노드 수  0명  ·  실집계 연결 대기\n내 노드 번호  등록 대기"
+            text = "참여 노드 수  미연결\n내 노드 번호  등록 대기"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.rgb(63, 48, 106))
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -501,7 +501,7 @@ class StatusActivity : Activity() {
         startNodeButton.visibility = View.GONE
         content.addView(startNodeButton, lp())
         stopNodeButton = Button(this).apply {
-            text = "검증 중지"
+            text = "자동 검증 중지"
             isEnabled = false
             isAllCaps = false
             setTextColor(Color.rgb(83, 44, 143))
@@ -510,7 +510,7 @@ class StatusActivity : Activity() {
         }
         content.addView(stopNodeButton, lp())
         content.addView(TextView(this).apply {
-            text = "자동 검증은 직접 확인한 체인 신뢰 프로필을 저장한 뒤 시작됩니다. 프로필 설정은 오른쪽 위 ⚙에서 엽니다."
+            text = "자동 검증은 직접 확인한 체인 신뢰 프로필을 저장한 뒤 시작됩니다. 프로필 설정은 하단 설정에서 엽니다."
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(Color.rgb(90, 79, 114))
             setPadding(dp(4), dp(6), dp(4), dp(2))
@@ -700,7 +700,7 @@ class StatusActivity : Activity() {
         pageViews.forEach { view ->
             content.removeView(view)
             when {
-                view === advanced -> settingsPage.addView(view, lp())
+                view === advanced || view === stopNodeButton || view === startNodeButton -> settingsPage.addView(view, lp())
                 view === runTelemetry || view === status || view === historyText || view.tag == "기록" -> recordsPage.addView(view, lp())
                 else -> homePage.addView(view, lp())
             }
@@ -718,7 +718,7 @@ class StatusActivity : Activity() {
             setTextColor(Color.rgb(35, 26, 65))
         }, lp())
         participantsPage.addView(TextView(this).apply {
-            text = "현재 POND 참여자 집계 자료가 연결되지 않아 0명으로 표시합니다. 자료가 연결되면 실제 참여 수로 갱신됩니다. Solana 네트워크 검증자 수와 POND 앱 참여자 수는 서로 다른 값입니다."
+            text = "현재 POND 참여자 집계 자료가 연결되지 않아 미연결로 표시합니다. 자료가 연결되면 실제 참여 수로 갱신됩니다. Solana 네트워크 검증자 수와 POND 앱 참여자 수는 서로 다른 값입니다."
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setTextColor(Color.rgb(76, 54, 105))
             setLineSpacing(dp(5).toFloat(), 1f)
@@ -944,7 +944,8 @@ class StatusActivity : Activity() {
                 "프로필 확인됨 · ${selectedProfile.chain.chainId}/${selectedProfile.chain.networkId}\n프로필 확인 후 안전 조건에서 자동 검증합니다."
             }
             val dashboardState = when {
-                snapshot.stopEnabled -> "자동 검증 중"
+                workInfos.any { it.state == WorkInfo.State.RUNNING } -> "검증 작업 실행 중"
+                snapshot.stopEnabled -> "자동 검증 대기"
                 selectedProfile == null -> "프로필 설정 필요"
                 snapshot.startEnabled -> "자동 검증 대기"
                 else -> "검증 준비 필요"
@@ -953,10 +954,10 @@ class StatusActivity : Activity() {
                 if (isFinishing || isDestroyed || sequence != refreshSequence) return@post
                 startNodeButton.isEnabled = snapshot.startEnabled
                 stopNodeButton.isEnabled = snapshot.stopEnabled
-                stopNodeButton.visibility = if (snapshot.stopEnabled) View.VISIBLE else View.GONE
+                stopNodeButton.visibility = View.VISIBLE
                 chainInfo.text = snapshot.chainInfo
                 status.text = snapshot.statusText
-                homeProfileStatus.text = "$dashboardState\n$profileSummary"
+                homeProfileStatus.text = "${selectedProfile?.chain?.chainId ?: "SOLANA · 첫 시험"}\n$dashboardState\n$profileSummary"
             }
         }
     }
