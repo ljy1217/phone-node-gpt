@@ -108,7 +108,7 @@ jobs:
           sha256sum "$RUNNER_TEMP/POND-Mobile1-clean.zip" > "$RUNNER_TEMP/POND-Mobile1-clean.zip.sha256"
           unzip -t "$RUNNER_TEMP/POND-Mobile1-clean.zip" >/dev/null
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs package/POND-Mobile1-preview.apk
-          (cd package && sha256sum -c POND-Mobile1-preview.apk.sha256)
+          sha256sum -c package/POND-Mobile1-preview.apk.sha256
           sha256sum -c "$RUNNER_TEMP/POND-Mobile1-clean.zip.sha256"
       - name: Upload clean source, APK, and checksums
         if: github.ref == 'refs/heads/development/mobile1-pond-cleanup-01'
