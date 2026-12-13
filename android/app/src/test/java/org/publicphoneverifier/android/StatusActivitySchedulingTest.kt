@@ -57,7 +57,8 @@ class StatusActivitySchedulingTest {
             assertTrue(text.any { it.contains("내 노드 보상") && it.contains("0 SOL") && it.contains("지급 자료 미연결") })
             assertTrue(text.any { it.contains("참여 노드 수") && it.contains("0명") && it.contains("실집계 대기") })
             assertTrue(text.any { it.contains("내 노드 번호") && it.contains("등록 대기") })
-            assertTrue(text.any { it.contains("앱 전력") && it.contains("미측정") })
+            assertTrue(text.any { it == "앱 전력" })
+            assertTrue(text.any { it == "미측정" })
             assertTrue(text.any { it.contains("누적 실행") && it.contains("검증 기록") })
 
             val refresh = views.filterIsInstance<Button>().first { it.text == "BTC · ETH · SOL 팁 새로고침" }
