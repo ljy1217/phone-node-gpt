@@ -30,6 +30,6 @@ POND 설정의 업데이트 버튼은 위 고정 HTTPS 페이지를 연다. 페�
 
 ## 현재 배포 상태
 
-POND Vercel project는 생성됐으나 SSO 보호가 켜져 있어 공개 production 페이지는 아직 배포하지 않았다. 공개 접근 설정 또는 연결된 사용자 도메인이 확인되기 전에는 주소를 공개 다운로드 링크로 안내하지 않는다.
+POND Vercel project의 SSO 보호는 대표 승인에 따라 해제했고, 고정 페이지는 공개 production에 배포되어 HTTP 200을 확인했다.
 
-latest.json은 초기 상태에서 unavailable이다. 정식 서명 키, 배포 비밀값, 공개 주소 접근이 확인되고 APK 업데이트를 시험하기 전에는 공개 배포 완료로 표시하지 않는다.
+latest.json은 현재 unavailable이며 latest.apk 경로는 아직 404다. 정식 POND release key와 배포 비밀값이 설정되고 실제 휴대폰에서 설치·업데이트를 확인하기 전에는 APK 배포 완료로 표시하지 않는다.
