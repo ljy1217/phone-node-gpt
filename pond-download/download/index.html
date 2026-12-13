@@ -7,6 +7,7 @@
 const statusEl=document.getElementById("release-status"),versionEl=document.getElementById("release-version"),linkEl=document.getElementById("download-link"),hashEl=document.getElementById("release-hash");
 fetch("/download/latest.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("정보 없음");return r.json()}).then(m=>{
  if(m.status!=="available"||!Number.isInteger(m.versionCode)||!m.apkUrl||!m.sha256){statusEl.textContent="정식 서명 APK가 아직 배포되지 않았습니다.";versionEl.textContent="현재 버전 정보 없음";return}
- statusEl.textContent="최신 설치 파일을 받을 수 있습니다.";versionEl.textContent="버전 "+m.versionName+" · 빌드 "+m.versionCode;linkEl.href=m.apkUrl;linkEl.hidden=false;hashEl.textContent="SHA-256: "+m.sha256;hashEl.hidden=false
+ statusEl.textContent="최신 설치 파일을 받을 수 있습니다.";versionEl.textContent="버전 "+m.versionName+" · 빌드 "+m.versionCode;const apkUrl=new URL(m.apkUrl,location.origin);if(apkUrl.origin!==location.origin||apkUrl.pathname!=="/download/latest.apk"||apkUrl.protocol!=="https:"){throw new Error("잘못된 다운로드 주소")}
+ linkEl.href=apkUrl.href;linkEl.hidden=false;hashEl.textContent="SHA-256: "+m.sha256;hashEl.hidden=false
 }).catch(()=>{statusEl.textContent="배포 정보를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."});
 </script></body></html>
