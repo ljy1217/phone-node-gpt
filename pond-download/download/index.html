@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>POND 업데이트 · 휴대폰 노드 검증자</title><link rel="stylesheet" href="/styles.css"></head>
+<body><main class="shell"><header class="brand"><span class="mark">P</span><div><strong>POND</strong><small>휴대폰 노드 검증자</small></div></header>
+<section class="card"><p class="eyebrow">고정 주소 · POND 전용</p><h1>다운로드 및 업데이트</h1><p id="release-status" role="status">최신 배포 정보를 확인하고 있습니다.</p><p id="release-version" class="note">버전 정보 확인 중</p><a id="download-link" class="button" href="/download/latest.apk" hidden>최신 POND APK 다운로드</a><p id="release-hash" class="note" hidden></p><p class="note">앱을 업데이트할 때 Android 설치 확인이 표시될 수 있습니다. 업데이트가 거부되면 설치 파일의 서명이나 앱 버전을 확인해 주세요.</p><a href="/">POND 다운로드 안내</a></section>
+<footer>이 페이지의 주소는 유지되며, 새 APK가 준비되면 파일만 갱신됩니다.</footer></main>
+<script>
+const statusEl=document.getElementById("release-status"),versionEl=document.getElementById("release-version"),linkEl=document.getElementById("download-link"),hashEl=document.getElementById("release-hash");
+fetch("/download/latest.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("정보 없음");return r.json()}).then(m=>{
+ if(m.status!=="available"||!Number.isInteger(m.versionCode)||!m.apkUrl||!m.sha256){statusEl.textContent="정식 서명 APK가 아직 배포되지 않았습니다.";versionEl.textContent="현재 버전 정보 없음";return}
+ statusEl.textContent="최신 설치 파일을 받을 수 있습니다.";versionEl.textContent="버전 "+m.versionName+" · 빌드 "+m.versionCode;linkEl.href=m.apkUrl;linkEl.hidden=false;hashEl.textContent="SHA-256: "+m.sha256;hashEl.hidden=false
+}).catch(()=>{statusEl.textContent="배포 정보를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."});
+</script></body></html>
