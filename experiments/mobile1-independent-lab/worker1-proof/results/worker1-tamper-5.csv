@@ -1,5 +1,0 @@
-experiment_id,technique_id,baseline,trials,accepted,rejected,proof_operations,logical_requests,physical_attempts,bytes_sent,network_bytes_received,fixture_input_bytes,cpu_time_nanos,wall_time_nanos,peak_heap_bytes,outcome_digest,errors
-"worker1-bitcoin-header-hash","existing-verifier","true","5","0","5","20240","0","0","0","0","161840","279938736","308776534","85205688","b4676146395d548992db071f124c4111be4d4b185d095591916c1bf5eb435649",""
-"worker1-bitcoin-header-hash","reuse-parsed-hash","false","5","0","5","10115","0","0","0","0","161840","235917424","242802446","144008472","b4676146395d548992db071f124c4111be4d4b185d095591916c1bf5eb435649",""
-"worker1-bitcoin-header-hash","reuse-digest-buffer","false","5","0","5","10115","0","0","0","0","161840","165728504","171786639","55574528","b4676146395d548992db071f124c4111be4d4b185d095591916c1bf5eb435649",""
-"worker1-bitcoin-header-hash","bounded-parallel-hash","false","5","0","5","10115","0","0","0","0","161840","","64419426","81285376","b4676146395d548992db071f124c4111be4d4b185d095591916c1bf5eb435649",""
