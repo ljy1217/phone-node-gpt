@@ -54,11 +54,13 @@ class StatusActivitySchedulingTest {
             assertFalse(text.any { it.contains("충전·비종량") || it.contains("충전 중") })
             assertTrue(text.any { it == "검증 시작" })
             assertTrue(text.any { it == "검증 중지" })
+            assertTrue(text.any { it.contains("내 노드 보상") && it.contains("0 SOL") })
+            assertTrue(text.any { it.contains("참여 노드 수") && it.contains("0명") })
 
             val refresh = views.filterIsInstance<Button>().first { it.text == "BTC · ETH · SOL 팁 새로고침" }
             val settings = views.filterIsInstance<Button>().first { it.text == "⚙" }
-            val homeTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n검증") }
-            val participantsTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n참가자") }
+            val homeTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n홈") }
+            val participantsTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n네트워크") }
             val start = views.filterIsInstance<Button>().first { it.text == "검증 시작" }
             val importProfile = views.filterIsInstance<Button>().first { it.text == "기존 체인 프로필 가져오기" }
             val chainChoices = views.filterIsInstance<RadioGroup>().first()
@@ -75,9 +77,9 @@ class StatusActivitySchedulingTest {
             assertFalse("Returning to the dashboard hides chain switching", chainChoices.isShown)
             participantsTab.performClick()
             val participantNotice = views.filterIsInstance<TextView>().first {
-                it.text.toString().contains("POND 참여자 수는 현재 연결된")
+                it.text.toString().contains("현재 POND 참여자 집계 자료가 연결되지 않아 0명으로 표시")
             }
-            assertTrue("Participant count stays explicitly unavailable without a source", participantNotice.isShown)
+            assertTrue("The zero participant placeholder explains that live aggregation is not connected", participantNotice.isShown)
             assertFalse("No fabricated participant count is shown", views.filterIsInstance<TextView>().any {
                 it.isShown && it.text.toString().contains("1,254,327")
             })
