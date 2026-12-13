@@ -82,7 +82,7 @@ class StatusActivitySchedulingTest {
                 it.text.toString().contains("POND 참여자 집계 출처가 연결되지 않아")
             }
             val profileSummary = views.filterIsInstance<TextView>().first {
-                it.text.toString().contains("선택된 검증 프로필이 없습니다")
+                it.text.toString().contains("선택된 검증 프로필 없음")
             }
             assertTrue("Network tab explains missing POND aggregation without inventing a count", participantNotice.isShown)
             assertTrue("Network tab shows the profile status card", profileSummary.isShown)
