@@ -54,13 +54,15 @@ class StatusActivitySchedulingTest {
             assertFalse(text.any { it.contains("충전·비종량") || it.contains("충전 중") })
             assertTrue(text.any { it == "검증 시작" })
             assertTrue(text.any { it == "검증 중지" })
-            assertTrue(text.any { it.contains("내 노드 보상") && it.contains("0 SOL") })
-            assertTrue(text.any { it.contains("참여 노드 수") && it.contains("0명") })
+            assertTrue(text.any { it.contains("내 노드 보상") && it.contains("누적 지급량 미측정") })
+            assertTrue(text.any { it.contains("POND 참여자 수") && it.contains("집계 미연결") })
+            assertFalse(text.any { it.contains("0.001 SOL") || it.contains("1,254,327") || it.contains("참여 노드 수") && it.contains("0명") })
 
             val refresh = views.filterIsInstance<Button>().first { it.text == "BTC · ETH · SOL 팁 새로고침" }
             val settings = views.filterIsInstance<Button>().first { it.text == "⚙" }
             val homeTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n홈") }
             val participantsTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n네트워크") }
+            val infoTab = views.filterIsInstance<TextView>().first { it.text.toString().endsWith("\n정보") }
             val start = views.filterIsInstance<Button>().first { it.text == "검증 시작" }
             val importProfile = views.filterIsInstance<Button>().first { it.text == "기존 체인 프로필 가져오기" }
             val chainChoices = views.filterIsInstance<RadioGroup>().first()
@@ -77,11 +79,22 @@ class StatusActivitySchedulingTest {
             assertFalse("Returning to the dashboard hides chain switching", chainChoices.isShown)
             participantsTab.performClick()
             val participantNotice = views.filterIsInstance<TextView>().first {
-                it.text.toString().contains("현재 POND 참여자 집계 자료가 연결되지 않아 0명으로 표시")
+                it.text.toString().contains("POND 참여자 집계 출처가 연결되지 않아")
             }
-            assertTrue("The zero participant placeholder explains that live aggregation is not connected", participantNotice.isShown)
+            val profileSummary = views.filterIsInstance<TextView>().first {
+                it.text.toString().contains("선택된 검증 프로필이 없습니다")
+            }
+            assertTrue("Network tab explains missing POND aggregation without inventing a count", participantNotice.isShown)
+            assertTrue("Network tab shows the profile status card", profileSummary.isShown)
             assertFalse("No fabricated participant count is shown", views.filterIsInstance<TextView>().any {
-                it.isShown && it.text.toString().contains("1,254,327")
+                it.isShown && (it.text.toString().contains("1,254,327") || it.text.toString().contains("0.001 SOL"))
+            })
+            infoTab.performClick()
+            assertTrue("Info tab opens the device and verifier information page", views.filterIsInstance<TextView>().any {
+                it.isShown && it.text.toString() == "기기 · 검증 정보"
+            })
+            assertTrue("Info tab shows execution history", views.filterIsInstance<TextView>().any {
+                it.isShown && it.text.toString() == "검증 실행 기록"
             })
             settings.performClick()
             assertTrue("Header settings icon opens settings", refresh.isShown)
