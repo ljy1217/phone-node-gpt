@@ -21,8 +21,8 @@ android {
         applicationId = "org.publicphoneverifier.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.3.0"
+        versionCode = 3
+        versionName = "0.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -49,7 +49,6 @@ dependencies {
     implementation(project(":ethereum-sync-committee"))
     implementation(project(":solana-alpenglow"))
     implementation("androidx.core:core-ktx:1.15.0")
-    implementation("com.google.android.play:app-update:2.1.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.85")
     implementation("com.google.code.gson:gson:2.11.0")
