@@ -771,7 +771,7 @@ class StatusActivity : Activity() {
             background = roundedSurface(Color.WHITE, 20)
         }, lp())
         networkProfileStatus = TextView(this).apply {
-            text = "선택된 검증 프로필이 없습니다. 설정에서 사용자가 확인한 프로필을 저장하면 여기에 표시됩니다."
+            text = "선택된 검증 프로필 없음\n프로필 설정 후 체인, 신뢰 시작점, 등록 출처가 여기에 표시됩니다."
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.rgb(63, 48, 106))
             setLineSpacing(dp(4).toFloat(), 1f)
