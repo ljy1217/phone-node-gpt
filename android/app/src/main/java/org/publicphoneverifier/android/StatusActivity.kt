@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
@@ -210,6 +211,8 @@ class StatusActivity : Activity() {
                     when {
                         row.elapsedStartRealtimeMillis != null && row.elapsedEndRealtimeMillis != null ->
                             (row.elapsedEndRealtimeMillis - row.elapsedStartRealtimeMillis).coerceAtLeast(0)
+                        row.status == "RUNNING" && row.elapsedStartRealtimeMillis != null ->
+                            (SystemClock.elapsedRealtime() - row.elapsedStartRealtimeMillis).coerceAtLeast(0)
                         row.endedAtMillis != null -> (row.endedAtMillis - row.startedAtMillis).coerceAtLeast(0)
                         else -> 0L
                     }
