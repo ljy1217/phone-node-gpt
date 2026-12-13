@@ -64,12 +64,7 @@ jobs:
           KEYSTORE_PATH="$RUNNER_TEMP/pond-release.jks"
           printf '%s' "$POND_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
-          {
-            echo "PLAY_UPLOAD_STORE_FILE=$KEYSTORE_PATH"
-            echo "PLAY_UPLOAD_STORE_PASSWORD=$POND_RELEASE_STORE_PASSWORD"
-            echo "PLAY_UPLOAD_KEY_ALIAS=$POND_RELEASE_KEY_ALIAS"
-            echo "PLAY_UPLOAD_KEY_PASSWORD=$POND_RELEASE_KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
+          echo "POND_RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
       - name: Build release APK signed with the stable POND key
         run: |
