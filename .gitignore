@@ -5,3 +5,4 @@
 *.aab
 *.jks
 *.keystore
+.vercel/

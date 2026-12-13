@@ -1,0 +1,16 @@
+{
+  "status": "unavailable",
+  "appId": "org.publicphoneverifier.android",
+  "versionCode": 0,
+  "versionName": "",
+  "apkUrl": "",
+  "sha256": "",
+  "test": {
+    "status": "unavailable",
+    "apkUrl": "/download/test.apk",
+    "versionCode": 0,
+    "versionName": "",
+    "sha256": "",
+    "sourceCommit": ""
+  }
+}

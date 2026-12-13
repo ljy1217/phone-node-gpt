@@ -7,11 +7,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val uploadStorePath = providers.environmentVariable("PLAY_UPLOAD_STORE_FILE").orNull
-val uploadStorePassword = providers.environmentVariable("PLAY_UPLOAD_STORE_PASSWORD").orNull
-val uploadKeyAlias = providers.environmentVariable("PLAY_UPLOAD_KEY_ALIAS").orNull
-val uploadKeyPassword = providers.environmentVariable("PLAY_UPLOAD_KEY_PASSWORD").orNull
-val hasPlayUploadSigning = listOf(uploadStorePath, uploadStorePassword, uploadKeyAlias, uploadKeyPassword)
+val pondReleaseStorePath = providers.environmentVariable("POND_RELEASE_STORE_FILE").orNull
+val pondReleaseStorePassword = providers.environmentVariable("POND_RELEASE_STORE_PASSWORD").orNull
+val pondReleaseKeyAlias = providers.environmentVariable("POND_RELEASE_KEY_ALIAS").orNull
+val pondReleaseKeyPassword = providers.environmentVariable("POND_RELEASE_KEY_PASSWORD").orNull
+val hasPondReleaseSigning = listOf(pondReleaseStorePath, pondReleaseStorePassword, pondReleaseKeyAlias, pondReleaseKeyPassword)
     .all { !it.isNullOrBlank() }
 
 android {
@@ -21,23 +21,23 @@ android {
         applicationId = "org.publicphoneverifier.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.3.0"
+        versionCode = 3
+        versionName = "0.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
-        if (hasPlayUploadSigning) {
-            create("playUpload") {
-                storeFile = file(requireNotNull(uploadStorePath))
-                storePassword = requireNotNull(uploadStorePassword)
-                keyAlias = requireNotNull(uploadKeyAlias)
-                keyPassword = requireNotNull(uploadKeyPassword)
+        if (hasPondReleaseSigning) {
+            create("pondRelease") {
+                storeFile = file(requireNotNull(pondReleaseStorePath))
+                storePassword = requireNotNull(pondReleaseStorePassword)
+                keyAlias = requireNotNull(pondReleaseKeyAlias)
+                keyPassword = requireNotNull(pondReleaseKeyPassword)
             }
         }
     }
     buildTypes.getByName("release") {
         isMinifyEnabled = false
-        if (hasPlayUploadSigning) signingConfig = signingConfigs.getByName("playUpload")
+        if (hasPondReleaseSigning) signingConfig = signingConfigs.getByName("pondRelease")
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -49,7 +49,6 @@ dependencies {
     implementation(project(":ethereum-sync-committee"))
     implementation(project(":solana-alpenglow"))
     implementation("androidx.core:core-ktx:1.15.0")
-    implementation("com.google.android.play:app-update:2.1.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.85")
     implementation("com.google.code.gson:gson:2.11.0")
