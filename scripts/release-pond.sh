@@ -5,6 +5,7 @@ set +x
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ANDROID_DIR="$ROOT/android"
 WEB_DIR="$ROOT/pond-download"
+VERCEL_PROJECT_ID="prj_ziri3zkO37AyuEsQoxoRechbhxBX"
 APP_ID="org.publicphoneverifier.android"
 PAGE_URL="https://pond-mobile1-download.vercel.app/download"
 APK_URL="$PAGE_URL/latest.apk"
@@ -26,7 +27,6 @@ branch="$(git -C "$ROOT" branch --show-current)"
 [[ "$branch" == "main" ]] || fail "Release only from the reviewed main branch; current branch is $branch."
 [[ -z "$(git -C "$ROOT" status --porcelain)" ]] || fail "Working tree must be clean before release."
 
-[[ -f "$WEB_DIR/.vercel/project.json" ]] || fail "Link pond-download to the existing Vercel project once: vercel link --cwd pond-download --project pond-mobile1-download"
 vercel whoami >/dev/null 2>&1 || fail "Sign in to the Vercel CLI first with: vercel login"
 
 read -r -p "Permanent POND release keystore path: " POND_RELEASE_STORE_FILE
@@ -88,9 +88,7 @@ jq -n \
   '{status:"available",appId:$appId,versionCode:$versionCode,versionName:$versionName,apkUrl:$apkUrl,sha256:$sha256,signerSha256:$signerSha256,sourceCommit:$sourceCommit}' \
   > "$deploy_dir/download/latest.json"
 
-mkdir -p "$deploy_dir/.vercel"
-cp "$WEB_DIR/.vercel/project.json" "$deploy_dir/.vercel/project.json"
-vercel --cwd "$deploy_dir" --prod --yes
+vercel --cwd "$deploy_dir" --project "$VERCEL_PROJECT_ID" --prod --yes
 
 published_manifest="$PIN_DIR/published.json"
 curl --fail --silent --show-error "$MANIFEST_URL" -o "$published_manifest" || fail "Production manifest could not be fetched after deployment."
