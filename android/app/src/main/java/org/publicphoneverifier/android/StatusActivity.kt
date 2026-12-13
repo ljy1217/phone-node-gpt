@@ -300,10 +300,12 @@ class StatusActivity : Activity() {
         })
         brandRow.addView(TextView(this).apply {
             text = "POND"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 29f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 25f)
             setTypeface(typeface, Typeface.BOLD_ITALIC)
             setTextColor(Color.rgb(85, 34, 184))
-            setPadding(dp(9), 0, 0, 0)
+            setPadding(dp(7), 0, 0, 0)
+            maxLines = 1
+            setSingleLine(true)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         brandRow.addView(TextView(this).apply {
             text = "내 노드 보상\n보상 자료 미연결\n누적 지급량 미측정"
@@ -314,7 +316,7 @@ class StatusActivity : Activity() {
             setLineSpacing(dp(2).toFloat(), 1f)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = roundedSurface(Color.WHITE, 18)
-        }, LinearLayout.LayoutParams(dp(148), ViewGroup.LayoutParams.WRAP_CONTENT))
+        }, LinearLayout.LayoutParams(dp(138), ViewGroup.LayoutParams.WRAP_CONTENT))
         brandRow.addView(Button(this).apply {
             text = "⚙"
             textSize = 22f
@@ -324,7 +326,7 @@ class StatusActivity : Activity() {
             setOnClickListener {
                 showDashboardTab("설정")
             }
-        }, LinearLayout.LayoutParams(dp(52), dp(48)))
+        }, LinearLayout.LayoutParams(dp(46), dp(48)))
         content.addView(brandRow, lp())
         content.addView(TextView(this).apply {
             text = "휴대폰 노드 검증자"
