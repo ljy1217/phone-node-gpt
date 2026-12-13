@@ -88,7 +88,11 @@ data class RunBudget(
 
 data class RunUsage(val requests: Int, val attempts: Int, val receivedBytes: Long, val sentBytes: Long)
 
-data class RunSafetySample(val batteryNotLow: Boolean, val batteryTemperatureTenthsC: Int)
+data class RunSafetySample(
+    val batteryNotLow: Boolean,
+    val batteryTemperatureTenthsC: Int,
+    val charging: Boolean = false
+)
 
 interface RunControl {
     fun checkActive()
@@ -165,6 +169,7 @@ class GuardedRunControl(
     override fun checkActive() {
         delegate.checkActive()
         val current = sample()
+        if (!current.charging) delegate.cancel("CHARGER_DISCONNECTED")
         if (!current.batteryNotLow) delegate.cancel("BATTERY_LOW")
         if (current.batteryTemperatureTenthsC >= maxBatteryTemperatureTenthsC) delegate.cancel("BATTERY_TEMPERATURE_LIMIT")
         delegate.checkActive()

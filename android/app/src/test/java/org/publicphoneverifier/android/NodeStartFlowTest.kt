@@ -1,5 +1,6 @@
 package org.publicphoneverifier.android
 
+import android.app.AlertDialog
 import android.content.Context
 import android.os.Looper
 import android.view.View
@@ -33,6 +34,7 @@ import org.json.JSONObject
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
+import org.robolectric.shadows.ShadowAlertDialog
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -76,6 +78,27 @@ class NodeStartFlowTest {
             val imported = NodeProfileStore(RuntimeEnvironment.getApplication()).parseUntrustedImport(raw)
             assertFalse(imported.trustConfirmed)
             assertEquals(IdentityAssurance.USER_DECLARED, imported.sources.single().identity.assurance)
+        }
+    }
+
+    @Test fun importedProfileIsStoredOnlyAfterExplicitConfirmation() {
+        withStore { store ->
+            val controller = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+            try {
+                val activity = controller.get()
+                var message: String? = null
+                val coordinator = ProfileConfirmationCoordinator(activity, {}, { message = it }, {}, {})
+                coordinator.confirmImported(profile())
+                assertNull("opening the confirmation must not save the profile", store.selected())
+                ShadowAlertDialog.getLatestAlertDialog()
+                    .getButton(AlertDialog.BUTTON_POSITIVE)
+                    .performClick()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                assertEquals("프로필 저장됨. 플러그인 지원 여부를 확인합니다.", message)
+                assertTrue(requireNotNull(store.selected()).trustConfirmed)
+            } finally {
+                controller.pause().stop().destroy()
+            }
         }
     }
 
@@ -315,19 +338,19 @@ class NodeStartFlowTest {
     }
 
     @Test fun guardedRunStopsWhenBatteryIsLow() {
-        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(false, 250) }
+        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(false, 250, charging = true) }
         try { control.checkActive(); fail("low battery must stop verification") }
         catch (e: core.RunLimitException) { assertEquals("BATTERY_LOW", e.reason) }
     }
 
     @Test fun guardedRunStopsAtBatteryTemperatureLimit() {
-        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(true, 400) }
+        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(true, 400, charging = true) }
         try { control.checkActive(); fail("thermal limit must stop verification") }
         catch (e: core.RunLimitException) { assertEquals("BATTERY_TEMPERATURE_LIMIT", e.reason) }
     }
 
     @Test fun guardedRunAllowsUnpluggedNormalBatteryAndTemperature() {
-        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(true, 399) }
+        val control = GuardedRunControl(core.BoundedRunControl(budget)) { core.RunSafetySample(true, 399, charging = true) }
         control.checkActive()
         control.reserveRequest()
         assertEquals(1, control.usage().requests)
@@ -396,6 +419,8 @@ class NodeStartFlowTest {
             var activity: org.robolectric.android.controller.ActivityController<StatusActivity>? = null
             try {
                 activity = org.robolectric.Robolectric.buildActivity(StatusActivity::class.java).setup()
+                val initialViews = allViews(activity.get().window.decorView)
+                initialViews.filterIsInstance<TextView>().single { it.text.toString().endsWith("\n설정") }.performClick()
                 allViews(activity.get().window.decorView).filterIsInstance<Button>()
                     .single { it.text.toString() == "첫 시험: 솔라나 프로필 설정" }.performClick()
                 awaitText(activity, "Alpenglow 빠른 최종화 증명")
@@ -621,7 +646,7 @@ class NodeStartFlowTest {
     )
 
     private fun profileId() = NodeProfileStore.profileId(chain)
-    private fun ready() = MobileRuntimeReadiness(true, true)
+    private fun ready() = MobileRuntimeReadiness(true, true, charging = true)
 
     private inline fun withStore(block: (NodeProfileStore) -> Unit) {
         val context: Context = RuntimeEnvironment.getApplication()

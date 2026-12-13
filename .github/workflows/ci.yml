@@ -34,13 +34,13 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon test
       - name: Upload JVM test results
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: mobile1-jvm-test-results-${{ github.sha }}
           path: '**/build/test-results/**/*.xml'
           if-no-files-found: warn
-          retention-days: 1
+          retention-days: 7
 
   android-test-and-compile:
     name: Android unit tests and compile check
@@ -88,10 +88,10 @@ jobs:
           chmod +x ./android/gradlew
           ./android/gradlew --no-daemon -p android :app:testDebugUnitTest :app:assembleDebug
       - name: Upload Android test results
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: mobile1-android-test-results-${{ github.sha }}
           path: 'android/**/build/test-results/**/*.xml'
           if-no-files-found: warn
-          retention-days: 1
+          retention-days: 7

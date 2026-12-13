@@ -6,6 +6,8 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.SystemClock
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import core.ResultStatus
 import core.GuardedRunControl
@@ -96,7 +98,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         val count = incrementCount(prefs)
         try {
             val readiness = RunReadiness.current(applicationContext)
-            if (!RunPolicy.mayRun(readiness.wifi, readiness.unmetered, !readiness.batteryNotLow))
+            if (!RunPolicy.mayRun(readiness.charging, readiness.wifi, readiness.unmetered, !readiness.batteryNotLow))
                 return@withContext result(prefs, chain, "대기", "비종량 Wi-Fi 또는 배터리 조건을 기다립니다", "미확인")
             if (chain == ChainChoice.SOLANA_COMPAT) {
                 return@withContext result(prefs, chain, "확인 불가", "현재 Alpenglow 체인은 확인 불가", "미생성")
@@ -134,8 +136,9 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
                     task.cancel(true); break
                 }
                 val readyNow = RunReadiness.current(applicationContext)
-                if (!readyNow.wifi || !readyNow.unmetered || !readyNow.batteryNotLow) {
+                if (!readyNow.charging || !readyNow.wifi || !readyNow.unmetered || !readyNow.batteryNotLow) {
                     stopReason = when {
+                        !readyNow.charging -> "CHARGER_DISCONNECTED"
                         !readyNow.wifi -> "WIFI_DISCONNECTED"
                         !readyNow.unmetered -> "NETWORK_BECAME_METERED"
                         else -> "BATTERY_LOW"
@@ -227,6 +230,9 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
                 }
                 measurementStart = null
             }
+            if (profileIdInput != null && profileRunStateFinished) {
+                activeRunGeneration?.let { generation -> enqueueAutoFollowUp(prefs, profileIdInput, generation) }
+            }
             activeRunGeneration = null
             activeExecutionId = null
             activeProfileId = null
@@ -288,6 +294,7 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
         val completionSafety = safeResourceSample(applicationContext)
         val completionStop = when {
             RunPolicy.timeLimitReached(mobileStartedAt, SystemClock.elapsedRealtime()) -> "RUN_LIMIT_5_MINUTES"
+            !completionSafety.charging -> "CHARGER_DISCONNECTED"
             !completionSafety.batteryNotLow -> "BATTERY_LOW"
             completionSafety.batteryTemperatureTenthsC >= RunPolicy.MAX_TEMP_C * 10 -> "TEMPERATURE_AT_OR_ABOVE_40C"
             else -> null
@@ -418,6 +425,28 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
             runCatching { NodeProfileStore(applicationContext).selected()?.profileId == activeProfileId }.getOrDefault(false)
     }
 
+    private fun enqueueAutoFollowUp(
+        prefs: android.content.SharedPreferences,
+        profileId: String,
+        generation: String
+    ) {
+        if (!prefs.getBoolean("autoNodeEnabled", false) || cancellationRequested.get() || isStopped ||
+            VerificationRunState.cancellationRequested(prefs, generation)) return
+        val profile = runCatching { NodeProfileStore(applicationContext).selected() }.getOrNull()
+        if (profile == null || profile.profileId != profileId || !profile.trustConfirmed) return
+        val request = runCatching {
+            SelectedNodeWork.oneTimeRequest(profileId, generation, RunPolicy.MIN_INTERVAL_MINUTES)
+        }.getOrNull() ?: return
+        runCatching {
+            VerificationRunState.enqueueIfCurrentAndNotCancelled(prefs, generation) {
+                WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+                    SelectedNodeWork.UNIQUE_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request
+                )
+                true
+            }
+        }
+    }
+
     private fun checkpointMatches(checkpoint: core.ChainCheckpoint, point: VerifiedRecordCodec.Point): Boolean =
         checkpoint.chain.chainId == point.chainId && checkpoint.chain.networkId == point.networkId &&
             checkpoint.position == point.position && checkpoint.blockId == point.blockId &&
@@ -433,13 +462,15 @@ internal class NodeWorker(app: Context, params: WorkerParameters) : CoroutineWor
     /** Fail closed when Android cannot provide either battery health input. */
     private fun safeResourceSample(context: Context): core.RunSafetySample {
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val charging = BatteryPowerState.isCharging(intent)
         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
         val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
         val temperature = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1)?.takeIf { it >= 0 }
         return core.RunSafetySample(
             batteryNotLow = percent > 15,
-            batteryTemperatureTenthsC = temperature ?: RunPolicy.MAX_TEMP_C * 10
+            batteryTemperatureTenthsC = temperature ?: RunPolicy.MAX_TEMP_C * 10,
+            charging = charging
         )
     }
 

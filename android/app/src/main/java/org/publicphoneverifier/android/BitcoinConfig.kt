@@ -22,8 +22,8 @@ internal object NodePreferences {
     private const val NAME = "mobile1_chain_v1"
 
     fun chain(context: Context): ChainChoice = runCatching {
-        ChainChoice.valueOf(prefs(context).getString("chain", ChainChoice.BITCOIN.name)!!)
-    }.getOrDefault(ChainChoice.BITCOIN)
+        ChainChoice.valueOf(prefs(context).getString("chain", ChainChoice.SOLANA_COMPAT.name)!!)
+    }.getOrDefault(ChainChoice.SOLANA_COMPAT)
 
     fun saveChain(context: Context, choice: ChainChoice) {
         prefs(context).edit().putString("chain", choice.name).apply()
@@ -120,12 +120,11 @@ internal class CheckpointStore(
 }
 
 internal data class WifiReadiness(val charging: Boolean, val wifi: Boolean, val unmetered: Boolean, val batteryNotLow: Boolean) {
-    /** Charging is reported for diagnostics, but safe off-charger work is allowed. */
-    val ready: Boolean get() = wifi && unmetered && batteryNotLow
+    val ready: Boolean get() = charging && wifi && unmetered && batteryNotLow
 }
 
 internal object ManualCheckGate {
-    const val WAIT_MESSAGE = "비종량 Wi-Fi와 배터리 상태를 확인하면 시작합니다"
+    const val WAIT_MESSAGE = "충전 중인 비종량 Wi-Fi와 배터리 상태를 확인하면 시작합니다"
     fun request(readiness: WifiReadiness, schedule: () -> Unit): String {
         if (!readiness.ready) return WAIT_MESSAGE
         schedule()
